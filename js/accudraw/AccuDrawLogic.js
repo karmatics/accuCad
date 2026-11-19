@@ -398,55 +398,57 @@ class AccuDrawLogic {
   }
 
   confirmInput() {
-    const diag = this.baseController.accuDrawDiagnostics;
-    const axis = this.currentAxis;
-    const val = parseFloat(this.lockedValues[axis]);
+      const diag = this.baseController.accuDrawDiagnostics;
+      const axis = this.currentAxis;
+      const val = parseFloat(this.lockedValues[axis]);
 
-    if (diag)
-      diag.logEvent(
-        'confirm',
-        'axis=' +
-          axis +
-          ' val=' +
-          (isNaN(val) ? 'NaN' : val.toFixed(4)) +
-          ' buffer="' +
-          this.inputBuffer +
-          '"'
-      );
+      if (diag)
+        diag.logEvent(
+          'confirm',
+          'axis=' +
+            axis +
+            ' val=' +
+            (isNaN(val) ? 'NaN' : val.toFixed(4)) +
+            ' buffer="' +
+            this.inputBuffer +
+            '"'
+        );
 
-    this.inputActive = false;
-    this.stickyFocus = false;
-    this.typingMouseAnchor = null;
-    this.inputBuffer = '';
+      this.inputActive = false;
+      this.stickyFocus = false;
+      this.typingMouseAnchor = null;
+      this.inputBuffer = '';
 
-    if (!isNaN(val)) {
-      this.lockedValues[axis] = val;
-      this.isLocked[axis] = true;
+      if (!isNaN(val)) {
+        this.lockedValues[axis] = val;
+        this.isLocked[axis] = true;
 
-      // Record into Value Memory Stack (Bentley iTwin parity: choosePreviousValue ring buffer)
-      if (!this.valueHistory) {
-        this.valueHistory = { x: [], y: [], z: [], dist: [], angle: [] };
-      }
-      if (!this.valueHistory[axis]) {
-        this.valueHistory[axis] = [];
-      }
-      if (this.valueHistory[axis][0] !== val) {
-        this.valueHistory[axis].unshift(val);
-        if (this.valueHistory[axis].length > 20) {
-          this.valueHistory[axis].pop();
+        if (!this.valueHistory) {
+          this.valueHistory = { x: [], y: [], z: [], dist: [], angle: [] };
         }
+        if (!this.valueHistory[axis]) {
+          this.valueHistory[axis] = [];
+        }
+        if (this.valueHistory[axis][0] !== val) {
+          this.valueHistory[axis].unshift(val);
+          if (this.valueHistory[axis].length > 20) {
+            this.valueHistory[axis].pop();
+          }
+        }
+        if (!this.historyIndex) this.historyIndex = {};
+        this.historyIndex[axis] = -1;
       }
-      if (!this.historyIndex) this.historyIndex = {};
-      this.historyIndex[axis] = -1;
-    }
-    this.updateUiLocks();
+      this.updateUiLocks();
 
-    if (this.baseController.accuDraw && this.baseController.accuDraw.ui) {
-      this.baseController.accuDraw.ui.updateValues({
-        [axis]: this.lockedValues[axis],
-      });
+      if (this.baseController.accuDraw && this.baseController.accuDraw.ui) {
+        this.baseController.accuDraw.ui.updateValues({
+          [axis]: this.lockedValues[axis],
+        });
+      }
+      if (this.baseController.refreshMousePosition) {
+        this.baseController.refreshMousePosition();
+      }
     }
-  }
   toggleLock(axis) {
     if (this.mode === 'rectangular' && (axis === 'dist' || axis === 'angle'))
       return;
@@ -488,17 +490,20 @@ class AccuDrawLogic {
 
     this.updateUiLocks();
   }
-  updateUiLocks() {
-    if (this.baseController.accuDraw && this.baseController.accuDraw.ui) {
-      this.baseController.accuDraw.ui.setLocked('x', this.isLocked.x);
-      this.baseController.accuDraw.ui.setLocked('y', this.isLocked.y);
-      this.baseController.accuDraw.ui.setLocked('dist', this.isLocked.dist);
-      this.baseController.accuDraw.ui.setLocked('angle', this.isLocked.angle);
-      this.baseController.accuDraw.ui.setLocked('z', this.isLocked.z);
-      this.baseController.accuDraw.ui.setSmartFocus(this.currentAxis);
-    }
-  }
 
+  updateUiLocks() {
+      if (this.baseController.accuDraw && this.baseController.accuDraw.ui) {
+        this.baseController.accuDraw.ui.setLocked('x', this.isLocked.x);
+        this.baseController.accuDraw.ui.setLocked('y', this.isLocked.y);
+        this.baseController.accuDraw.ui.setLocked('dist', this.isLocked.dist);
+        this.baseController.accuDraw.ui.setLocked('angle', this.isLocked.angle);
+        this.baseController.accuDraw.ui.setLocked('z', this.isLocked.z);
+        this.baseController.accuDraw.ui.setSmartFocus(this.currentAxis);
+      }
+      if (typeof this.baseController?.onAccuDrawStateChange === 'function') {
+        this.baseController.onAccuDrawStateChange(this);
+      }
+    }
   switchMode() {
       let nextMode = 'rectangular';
       if (this.mode === 'rectangular') nextMode = 'polar';

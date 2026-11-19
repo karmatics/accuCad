@@ -261,97 +261,103 @@ class Main {
     }
 
   destroy() {
-        console.log('[accuCad] destroy() called.');
+      console.log('[accuCad] destroy() called.');
 
-        if (this.baseController && this.baseController.p2pConnector) {
-          try {
-            this.baseController.p2pConnector.destroy();
-          } catch (e) {}
-        }
-
-        if (this.baseController && this.baseController._helpDialog) {
-          try {
-            this.baseController._helpDialog.close();
-          } catch (e) {}
-          this.baseController._helpDialog = null;
-        }
-
-        if (typeof CameraOrbitAnimator !== 'undefined') {
-          try {
-            CameraOrbitAnimator.stop();
-          } catch (e) {}
-        }
-
-        if (this.app && typeof this.app.destroy === 'function') {
-          this.app.destroy();
-        }
-
-        if (this.sidePanel && typeof this.sidePanel.destroy === 'function') {
-          try {
-            this.sidePanel.destroy();
-          } catch (e) {}
-          this.sidePanel = null;
-        }
-
-        if (this.canvasContainer) {
-          this.canvasContainer.remove();
-        }
-
-        if (this.layoutWrapper) {
-          this.layoutWrapper.remove();
-        }
-
-        if (
-          typeof KeyCommandHandler !== 'undefined' &&
-          typeof KeyCommandHandler.destroy === 'function'
-        ) {
-          KeyCommandHandler.destroy();
-        }
-
-        if (typeof ViewControlsManager !== 'undefined') {
-          try {
-            ViewControlsManager.destroy();
-          } catch (e) {}
-        }
-
-        if (this.baseController) {
-          if (
-            this.baseController.accuDrawDiagnostics &&
-            this.baseController.accuDrawDiagnostics.dialog
-          ) {
-            try {
-              this.baseController.accuDrawDiagnostics.dialog.close();
-            } catch (e) {}
-          }
-          if (
-            this.baseController.accuDrawTestHarness &&
-            typeof this.baseController.accuDrawTestHarness.destroy === 'function'
-          ) {
-            try {
-              this.baseController.accuDrawTestHarness.destroy();
-            } catch (e) {}
-          }
-          if (this.baseController.accuDraw && this.baseController.accuDraw.ui) {
-            if (typeof this.baseController.accuDraw.ui.destroy === 'function') {
-              try {
-                this.baseController.accuDraw.ui.destroy();
-              } catch (e) {}
-            } else {
-              try {
-                this.baseController.accuDraw.ui.hide();
-              } catch (e) {}
-            }
-          }
-        }
-
-        this.storageManager = null;
-        this.rootElement = null;
-        this.canvasContainer = null;
-        this.layoutWrapper = null;
-        this.app = null;
-        this.baseController = null;
-        this.threeDView = null;
+      if (this.baseController && this.baseController.p2pConnector) {
+        try {
+          this.baseController.p2pConnector.destroy();
+        } catch (e) {}
       }
+
+      if (this.baseController && this.baseController._helpDialog) {
+        try {
+          this.baseController._helpDialog.close();
+        } catch (e) {}
+        this.baseController._helpDialog = null;
+      }
+
+      if (typeof CameraOrbitAnimator !== 'undefined') {
+        try {
+          CameraOrbitAnimator.stop();
+        } catch (e) {}
+      }
+
+      if (this.baseController && typeof EventHandlers !== 'undefined' && EventHandlers.removeEventListeners) {
+        try {
+          EventHandlers.removeEventListeners(this.baseController);
+        } catch (e) {}
+      }
+
+      if (this.baseController && this.baseController.keyScope && typeof this.baseController.keyScope.destroy === 'function') {
+        try {
+          this.baseController.keyScope.destroy();
+        } catch (e) {}
+        this.baseController.keyScope = null;
+      }
+
+      if (this.app && typeof this.app.destroy === 'function') {
+        this.app.destroy();
+      }
+
+      if (this.sidePanel && typeof this.sidePanel.destroy === 'function') {
+        try {
+          this.sidePanel.destroy();
+        } catch (e) {}
+        this.sidePanel = null;
+      }
+
+      if (this.canvasContainer) {
+        this.canvasContainer.remove();
+      }
+
+      if (this.layoutWrapper) {
+        this.layoutWrapper.remove();
+      }
+
+      if (typeof ViewControlsManager !== 'undefined') {
+        try {
+          ViewControlsManager.destroy();
+        } catch (e) {}
+      }
+
+      if (this.baseController) {
+        if (
+          this.baseController.accuDrawDiagnostics &&
+          this.baseController.accuDrawDiagnostics.dialog
+        ) {
+          try {
+            this.baseController.accuDrawDiagnostics.dialog.close();
+          } catch (e) {}
+        }
+        if (
+          this.baseController.accuDrawTestHarness &&
+          typeof this.baseController.accuDrawTestHarness.destroy === 'function'
+        ) {
+          try {
+            this.baseController.accuDrawTestHarness.destroy();
+          } catch (e) {}
+        }
+        if (this.baseController.accuDraw && this.baseController.accuDraw.ui) {
+          if (typeof this.baseController.accuDraw.ui.destroy === 'function') {
+            try {
+              this.baseController.accuDraw.ui.destroy();
+            } catch (e) {}
+          } else {
+            try {
+              this.baseController.accuDraw.ui.hide();
+            } catch (e) {}
+          }
+        }
+      }
+
+      this.storageManager = null;
+      this.rootElement = null;
+      this.canvasContainer = null;
+      this.layoutWrapper = null;
+      this.app = null;
+      this.baseController = null;
+      this.threeDView = null;
+    }
   _setupToolSettingsWatcher() {
     this.toolSliders = {};
     const render = () => {

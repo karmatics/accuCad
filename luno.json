@@ -1,6 +1,6 @@
 {
   "name": "accuCad",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Precision 2D/3D CAD Drawing & Geometric Constraint Snapping Engine (Three.js WebGL & AccuDraw)",
   "type": "luno-web-app",
   "entrypoint": {
@@ -61,6 +61,7 @@
     "js/ui/AccuDrawUi.js",
     "js/ui/ViewControls.js",
     "js/ui/ViewControlsManager.js",
+    "js/AccuCadSlices.js",
     "js/Main.js"
   ],
   "library": [
@@ -81,35 +82,43 @@
     "DomBasics.js"
   ],
   "styles": [],
-  "processedCountSinceCheckpoint": 0,
-  "lastCheckpointTime": "2026-11-08T03:37:19.934Z",
-  "pendingCheckpointDescription": "Clean working tree",
-  "changedMethods": {
-    "Library/DictationWidget.js": "2026-10-18T04:03:45.948Z",
-    "CadPlan/js/CadPlanItemNotes.js": "2026-10-21T04:11:08.730Z",
-    "CadPlan/js/CadPlanNotesManager.js": "2026-10-18T04:03:45.948Z",
-    "js/AccuDraw.js": "2026-10-20T18:31:43.146Z",
-    "js/EventHandlers.js": "2026-10-20T18:31:43.146Z",
-    "Library/SidePanel.js": "2026-10-20T18:31:43.146Z",
-    "CadPlan/js/CadIsolatedCompass3DComponent.js": "2026-10-20T18:43:28.184Z",
-    "CadPlan/js/TentativeSnappingLab.js": "2026-10-20T18:47:06.387Z",
-    "js/Main.js": "2026-10-20T18:43:28.184Z",
-    "CadPlan/js/CadModelStudioComponent.js": "2026-10-20T18:43:28.184Z",
-    "Library/DocumentReader.js": "2026-10-21T04:11:34.217Z",
-    "CadPlan/content/origins.html": "2026-10-23T06:13:26.758Z",
-    "CadPlan/content/philosophy.html": "2026-10-20T18:48:51.140Z",
-    "CadPlan/js/CadCoordinateConverterLab.js": "2026-10-20T18:48:51.140Z",
-    "Luno/app/ClientAppPaster.js": "2026-10-21T04:11:17.405Z",
-    "Luno/app/ClientApp.js": "2026-10-20T22:06:45.639Z",
-    "LunoParser/math_helper.js": "2026-10-21T02:26:00.420Z",
-    "Luno/luno.json": "2026-10-21T02:26:00.420Z",
-    "CadPlan/basic3d.css": "2026-10-21T04:10:28.240Z",
-    "CadPlan/CadPlan.js": "2026-10-21T04:11:41.258Z",
-    "CadPlan/js/CadPlanAardvark.js": "2026-10-21T04:11:03.322Z",
-    "Luno/app/CodeDiffer.js": "2026-10-21T04:11:25.303Z",
-    "CadPlan/js/CadPlanMetaContent.js": "2026-10-21T04:21:11.011Z",
-    "CadPlan/content/meta.html": "2026-10-21T04:20:10.106Z",
-    "CadPlan/js/CadOriginsContent.js": "2026-10-23T06:13:26.758Z",
-    "accudraw/js/AccuDrawData.js": "2026-10-23T06:13:26.758Z"
+  "visibilitySets": {
+    "slices-core": [
+      "accuCad/luno.json",
+      "accuCad/js/AccuCadSlices.js",
+      "accuCad/js/AccuDraw.js",
+      "accuCad/js/Squircle3D.js",
+      "accuCad/js/ArcSquircleCalc.js",
+      "accuCad/js/accudraw/AccuDrawLogic.js",
+      "accuCad/js/GeometryUtils3D.js",
+      "accuCad/js/GeneratePoint.js",
+      "accuCad/js/TransformView.js",
+      "accuCad/js/ViewManipulator.js"
+    ],
+    "snapping-and-models": [
+      "accuCad/luno.json",
+      "accuCad/js/AccuCadSlices.js",
+      "accuCad/js/TentativePointHandler.js",
+      "accuCad/js/HighlightUtilities.js",
+      "accuCad/js/ModelLoader.js",
+      "accuCad/js/ElementOperations.js",
+      "accuCad/js/commands/MoveElementCommand.js"
+    ],
+    "drawing-smartline": [
+      "accuCad/luno.json",
+      "accuCad/js/AccuCadSlices.js",
+      "accuCad/js/RoundingUtils3D.js",
+      "accuCad/js/BezierVertex.js",
+      "accuCad/js/UpdateControlPoints.js",
+      "accuCad/js/commands/DrawPathCommand.js",
+      "accuCad/js/commands/DrawCurveCommand.js",
+      "accuCad/js/elements/PathElement.js",
+      "accuCad/js/elements/CurveElement.js"
+    ]
+  },
+  "visibilitySetDescriptions": {
+    "slices-core": "Composable AccuCadSlices + AccuDraw squircle compass, logic & view math",
+    "snapping-and-models": "TentativePointHandler, GLB surface/vertex snapping & ElementOperations",
+    "drawing-smartline": "SmartLine corner rounding, Bezier spline solver & element primitives"
   }
 }

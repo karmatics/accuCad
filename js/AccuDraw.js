@@ -74,170 +74,170 @@ class AccuDraw {
   }
 
   _createDecorations() {
-    if (this.decorationsGroup) {
-      this.group.remove(this.decorationsGroup);
-      this.decorationsGroup.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) obj.material.dispose();
-      });
-    }
-
-    this.decorationsGroup = new THREE.Group();
-    this.decorationsGroup.userData.isPickable = false;
-    this.axisTicks = { x: [], y: [] };
-
-    const S = this.options.size;
-    const scale = S / 0.5;
-
-    this.tickDims = {
-      start: 0.4 * scale,
-      end: 0.6 * scale,
-      radius: S / 55,
-      sphereRadius: S / 50,
-      length: (0.6 - 0.4) * scale,
-    };
-
-    const dt = this.options.depthTest;
-    const r = this.tickDims.radius;
-    const stylePreset = this.options.stylePreset || 'cyber';
-
-    let redCol = 0xff3355;
-    let greenCol = 0x00e676;
-    let grayCol = 0x64748b;
-    let centerCol = 0xffffff;
-
-    if (stylePreset === 'steampunk') {
-      redCol = 0xc27803;      // Burnished Copper / Amber
-      greenCol = 0xd4af37;    // Polished Brass / Gold
-      grayCol = 0x5c4033;     // Cast Iron Bronze
-      centerCol = 0xffd700;   // Gold Rivet
-    } else if (stylePreset === 'classic') {
-      redCol = 0xd32f2f;      // Classic Bentley 1995 Red
-      greenCol = 0x2e7d32;    // Classic Bentley 1995 Green
-      grayCol = 0x757575;     // Muted Gray
-      centerCol = 0xffffff;
-    } else if (stylePreset === 'minimal') {
-      redCol = 0xff5555;
-      greenCol = 0x55ff55;
-      grayCol = 0x334155;
-      centerCol = 0xffffff;
-    }
-
-    const contrastCol = this.getContrastColor ? this.getContrastColor() : centerCol;
-
-    const createTick = (axis, sign, color) => {
-      const h = this.tickDims.length;
-      const cylinderGeometry = new THREE.CylinderGeometry(r, r, h, 16, 1);
-      if (axis === 'x') cylinderGeometry.rotateZ((sign * Math.PI) / 2);
-
-      const sphereGeo = new THREE.SphereGeometry(r * 1.15, 16, 16);
-      const material = new THREE.MeshBasicMaterial({
-        color: color,
-        depthTest: dt,
-      });
-
-      const cyl = new THREE.Mesh(cylinderGeometry, material);
-      const s1 = new THREE.Mesh(sphereGeo, material);
-      const s2 = new THREE.Mesh(sphereGeo, material);
-
-      const grp = new THREE.Group();
-      grp.add(cyl);
-      grp.add(s1);
-      grp.add(s2);
-
-      if (axis === 'x') {
-        s1.position.x = (-sign * h) / 2;
-        s2.position.x = (sign * h) / 2;
-      } else {
-        s1.position.y = (-sign * h) / 2;
-        s2.position.y = (sign * h) / 2;
+      if (this.decorationsGroup) {
+        this.group.remove(this.decorationsGroup);
+        this.decorationsGroup.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
       }
 
-      const baseDist = (this.tickDims.start + this.tickDims.end) / 2;
-      if (axis === 'x') grp.position.x = sign * baseDist;
-      else grp.position.y = sign * baseDist;
+      this.decorationsGroup = new THREE.Group();
+      this.decorationsGroup.userData.isPickable = false;
+      this.decorationsGroup.userData.isCompassPart = true;
+      this.axisTicks = { x: [], y: [] };
 
-      grp.userData = { basePos: grp.position.clone(), axis, sign };
-      return grp;
-    };
+      const S = this.options.size;
+      const scale = S / 0.5;
 
-    const tx = createTick('x', 1, redCol);
-    const tnx = createTick('x', -1, grayCol);
-    const ty = createTick('y', 1, greenCol);
-    const tny = createTick('y', -1, grayCol);
+      this.tickDims = {
+        start: 0.4 * scale,
+        end: 0.6 * scale,
+        radius: S / 55,
+        sphereRadius: S / 50,
+        length: (0.6 - 0.4) * scale,
+      };
 
-    this.axisTicks.x.push(tx, tnx);
-    this.axisTicks.y.push(ty, tny);
+      const dt = this.options.depthTest;
+      const r = this.tickDims.radius;
+      const stylePreset = this.options.stylePreset || 'cyber';
 
-    this.decorationsGroup.add(tx, tnx, ty, tny);
+      let redCol = 0xff3355;
+      let greenCol = 0x00e676;
+      let grayCol = 0x64748b;
+      let centerCol = 0xffffff;
 
-    // Center Dot
-    const centerRadius = (2 / 3) * 0.05 * scale;
-    const centerSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(centerRadius, 32, 32),
-      new THREE.MeshBasicMaterial({ color: contrastCol, depthTest: dt })
-    );
-    this.decorationsGroup.add(centerSphere);
+      if (stylePreset === 'steampunk') {
+        redCol = 0xc27803;
+        greenCol = 0xd4af37;
+        grayCol = 0x5c4033;
+        centerCol = 0xffd700;
+      } else if (stylePreset === 'classic') {
+        redCol = 0xd32f2f;
+        greenCol = 0x2e7d32;
+        grayCol = 0x757575;
+        centerCol = 0xffffff;
+      } else if (stylePreset === 'minimal') {
+        redCol = 0xff5555;
+        greenCol = 0x55ff55;
+        grayCol = 0x334155;
+        centerCol = 0xffffff;
+      }
 
-    const T = this._computeTransformMatrix();
-    this.decorationsGroup.matrixAutoUpdate = false;
-    this.decorationsGroup.matrix.copy(T);
-    this.decorationsGroup.updateMatrixWorld(true);
+      const contrastCol = this.getContrastColor ? this.getContrastColor() : centerCol;
 
-    this.group.add(this.decorationsGroup);
+      const createTick = (axis, sign, color) => {
+        const h = this.tickDims.length;
+        const cylinderGeometry = new THREE.CylinderGeometry(r, r, h, 16, 1);
+        if (axis === 'x') cylinderGeometry.rotateZ((sign * Math.PI) / 2);
 
-    if (this.activeAnimationAxis) this._startAxisAnimation();
-  }
+        const sphereGeo = new THREE.SphereGeometry(r * 1.15, 16, 16);
+        const material = new THREE.MeshBasicMaterial({
+          color: color,
+          depthTest: dt,
+        });
+
+        const cyl = new THREE.Mesh(cylinderGeometry, material);
+        const s1 = new THREE.Mesh(sphereGeo, material);
+        const s2 = new THREE.Mesh(sphereGeo, material);
+        [cyl, s1, s2].forEach((m) => {
+          m.userData.isPickable = false;
+          m.userData.isCompassPart = true;
+        });
+
+        const grp = new THREE.Group();
+        grp.userData.isPickable = false;
+        grp.userData.isCompassPart = true;
+        grp.add(cyl);
+        grp.add(s1);
+        grp.add(s2);
+
+        if (axis === 'x') {
+          s1.position.x = (-sign * h) / 2;
+          s2.position.x = (sign * h) / 2;
+        } else {
+          s1.position.y = (-sign * h) / 2;
+          s2.position.y = (sign * h) / 2;
+        }
+
+        const baseDist = (this.tickDims.start + this.tickDims.end) / 2;
+        if (axis === 'x') grp.position.x = sign * baseDist;
+        else grp.position.y = sign * baseDist;
+
+        grp.userData = { basePos: grp.position.clone(), axis, sign, isPickable: false, isCompassPart: true };
+        return grp;
+      };
+
+      const tx = createTick('x', 1, redCol);
+      const tnx = createTick('x', -1, grayCol);
+      const ty = createTick('y', 1, greenCol);
+      const tny = createTick('y', -1, grayCol);
+
+      this.axisTicks.x.push(tx, tnx);
+      this.axisTicks.y.push(ty, tny);
+
+      this.decorationsGroup.add(tx, tnx, ty, tny);
+
+      const centerRadius = (2 / 3) * 0.05 * scale;
+      const centerSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(centerRadius, 32, 32),
+        new THREE.MeshBasicMaterial({ color: contrastCol, depthTest: dt })
+      );
+      centerSphere.userData.isPickable = false;
+      centerSphere.userData.isCompassPart = true;
+      this.decorationsGroup.add(centerSphere);
+
+      const T = this._computeTransformMatrix();
+      this.decorationsGroup.matrixAutoUpdate = false;
+      this.decorationsGroup.matrix.copy(T);
+      this.decorationsGroup.updateMatrixWorld(true);
+
+      this.group.add(this.decorationsGroup);
+
+      if (this.activeAnimationAxis) this._startAxisAnimation();
+    }
+
   updateIndexIndicator(
-    origin,
-    constrainedPoint,
-    rawPoint,
-    indexedToAxis,
-    isConstrained,
-    isTentative
-  ) {
-    // If basic data missing, hide all
-    if (!origin || !constrainedPoint) {
-      this.indexIndicator.visible = false;
-      this.projectedMarker.visible = false;
-      this.currentIndexTarget = null;
-      return;
+      origin,
+      constrainedPoint,
+      rawPoint,
+      indexedToAxis,
+      isConstrained,
+      isTentative
+    ) {
+      if (!origin || !constrainedPoint) {
+        this.indexIndicator.visible = false;
+        this.projectedMarker.visible = false;
+        this.currentIndexTarget = null;
+        return;
+      }
+
+      const T = this._computeTransformMatrix();
+      const invT = T.clone().invert();
+      const worldVec = new THREE.Vector3(...constrainedPoint);
+      const localVec = worldVec.clone().applyMatrix4(invT);
+
+      let isPulledAway = false;
+      if (rawPoint) {
+        const dx = constrainedPoint[0] - rawPoint[0];
+        const dy = constrainedPoint[1] - rawPoint[1];
+        const dz = constrainedPoint[2] - rawPoint[2];
+        isPulledAway = (dx * dx + dy * dy + dz * dz) > 0.000001;
+      }
+
+      this.currentIndexTarget = {
+        world: worldVec,
+        local: localVec,
+        axis: indexedToAxis,
+        isConstrained: isConstrained,
+        isPulledAway: isPulledAway,
+        isTentative: isTentative,
+      };
+
+      if (!this._isAnimatingAxes) {
+        this._updateIndexLineGeometry();
+      }
     }
-
-    // Transform World Point -> Local Point for logic
-    const T = this._computeTransformMatrix();
-    const invT = T.clone().invert();
-    const worldVec = new THREE.Vector3(...constrainedPoint);
-    const localVec = worldVec.clone().applyMatrix4(invT);
-
-    // Determine if "pulled away"
-    // We compare the final constrained point to the "raw" input.
-    // If rawPoint is null (shouldn't be), fallback to constrainedPoint (dist=0).
-    let isPulledAway = false;
-
-    if (rawPoint) {
-      const dx = constrainedPoint[0] - rawPoint[0];
-      const dy = constrainedPoint[1] - rawPoint[1];
-      const dz = constrainedPoint[2] - rawPoint[2];
-      const distSq = dx * dx + dy * dy + dz * dz;
-      // Threshold for visual "pulling"
-      isPulledAway = distSq > 0.000001;
-    }
-
-    this.currentIndexTarget = {
-      world: worldVec,
-      local: localVec,
-      axis: indexedToAxis,
-      isConstrained: isConstrained,
-      isPulledAway: isPulledAway,
-      isTentative: isTentative,
-    };
-
-    if (!this._isAnimatingAxes) {
-      this._updateIndexLineGeometry();
-    }
-  }
-
   update(params = {}) {
     Object.assign(this.options, params);
     this.marker3D.update(params);
@@ -539,146 +539,148 @@ class AccuDraw {
   }
 
   _createMiniJack() {
-    const size = this.options.size / 8;
-    const geometry = new THREE.CylinderGeometry(
-      size / 15,
-      size / 15,
-      size,
-      4,
-      1
-    );
+      const size = this.options.size / 8;
+      const geometry = new THREE.CylinderGeometry(
+        size / 15,
+        size / 15,
+        size,
+        4,
+        1
+      );
 
-    // Fix Mini-Jack material to also be always-on-top
-    const material = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      depthTest: false,
-      depthWrite: false,
-    });
+      const material = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        depthTest: false,
+        depthWrite: false,
+      });
 
-    const group = new THREE.Group();
-    group.renderOrder = 99999; // Match the index line
+      const group = new THREE.Group();
+      group.renderOrder = 99999;
 
-    const addArm = (rotX, rotZ) => {
-      const m = new THREE.Mesh(geometry, material);
-      if (rotX) m.rotation.x = rotX;
-      if (rotZ) m.rotation.z = rotZ;
-      m.renderOrder = 99999; // Ensure individual meshes also inherit this conceptually
-      group.add(m);
-    };
+      const addArm = (rotX, rotZ) => {
+        const m = new THREE.Mesh(geometry, material);
+        if (rotX) m.rotation.x = rotX;
+        if (rotZ) m.rotation.z = rotZ;
+        m.renderOrder = 99999;
+        m.userData.isPickable = false;
+        m.userData.isCompassPart = true;
+        group.add(m);
+      };
 
-    addArm(0, 0); // Y
-    addArm(0, Math.PI / 2); // X
-    addArm(Math.PI / 2, 0); // Z
+      addArm(0, 0);
+      addArm(0, Math.PI / 2);
+      addArm(Math.PI / 2, 0);
 
-    group.userData.isPickable = false;
-    return group;
-  }
+      group.userData.isPickable = false;
+      group.userData.isCompassPart = true;
+      return group;
+    }
 
   _updateIndexLineGeometry() {
-    if (!this.currentIndexTarget) {
-      this.indexIndicator.visible = false;
-      this.projectedMarker.visible = false;
-      return;
-    }
+      if (!this.currentIndexTarget || this._cursorVisible === false) {
+        this.indexIndicator.visible = false;
+        this.projectedMarker.visible = false;
+        return;
+      }
 
-    const { world, local, axis, isPulledAway } = this.currentIndexTarget;
-    const contrastCol = this.getContrastColor ? this.getContrastColor() : 0xffffff;
+      const { world, local, axis, isConstrained, isPulledAway, isTentative } = this.currentIndexTarget;
+      const contrastCol = this.getContrastColor ? this.getContrastColor() : 0xffffff;
 
-    // Mini-Jack Visibility & Contrast
-    this.projectedMarker.visible = isPulledAway;
-    if (isPulledAway) {
+      // Show live 3D crosshair at constrainedPoint: compact cyan when free, bold contrast Mini-Jack when constrained/snapped
+      this.projectedMarker.visible = true;
       this.projectedMarker.position.copy(world);
+      const activeConstraint = Boolean(isPulledAway || isConstrained || isTentative || axis);
+      const markerScale = activeConstraint ? 1.2 : 0.72;
+      this.projectedMarker.scale.set(markerScale, markerScale, markerScale);
+      const markerColor = activeConstraint ? contrastCol : 0x00f2fe;
       this.projectedMarker.traverse((child) => {
         if (child.material && child.material.color) {
-          child.material.color.setHex(contrastCol);
+          child.material.color.setHex(markerColor);
         }
       });
-    }
 
-    // If no axis, or if it is 'xy' (Origin Snap), hide line
-    if (!axis || axis === 'xy') {
-      this.indexIndicator.visible = false;
-      return;
-    }
+      if (!axis || axis === 'xy') {
+        this.indexIndicator.visible = false;
+        return;
+      }
 
-    this.indexIndicator.visible = true;
-    if (this.indexIndicator.material && this.indexIndicator.material.color) {
-      this.indexIndicator.material.color.setHex(contrastCol);
-    }
+      this.indexIndicator.visible = true;
+      if (this.indexIndicator.material && this.indexIndicator.material.color) {
+        this.indexIndicator.material.color.setHex(contrastCol);
+      }
 
-    const val = axis === 'x' ? local.x : local.y;
-    const sign = val >= 0 ? 1 : -1;
-    const zHeight = local.z;
+      const val = axis === 'x' ? local.x : local.y;
+      const sign = val >= 0 ? 1 : -1;
+      const zHeight = local.z;
 
-    const startLocal = new THREE.Vector3(0, 0, zHeight);
-    const endLocal = new THREE.Vector3(0, 0, zHeight);
+      const startLocal = new THREE.Vector3(0, 0, zHeight);
+      const endLocal = new THREE.Vector3(0, 0, zHeight);
 
-    if (axis === 'x') {
-      endLocal.x = local.x;
-      endLocal.y = 0;
-    } else {
-      endLocal.x = 0;
-      endLocal.y = local.y;
-    }
-
-    const tickIndex = sign === 1 ? 0 : 1;
-    const tickObj = this.axisTicks[axis]
-      ? this.axisTicks[axis][tickIndex]
-      : null;
-
-    if (tickObj) {
-      const tickPos = tickObj.position;
-      const halfLen = this.tickDims.length / 2;
-      const sphereR = this.tickDims.sphereRadius;
-      const centerDist =
-        axis === 'x' ? Math.abs(tickPos.x) : Math.abs(tickPos.y);
-      const innerBound = centerDist - halfLen - sphereR;
-      const outerBound = centerDist + halfLen + sphereR;
-      const cursorDist = Math.abs(val);
-      const gap = this.tickDims.length * 0.5;
-
-      if (cursorDist < innerBound) {
-        // Inside ticks: draw from origin to cursor
+      if (axis === 'x') {
+        endLocal.x = local.x;
+        endLocal.y = 0;
       } else {
-        // Outside ticks: draw from outside of ticks to cursor
-        const startDist = outerBound + gap;
-        if (cursorDist > startDist) {
-          if (axis === 'x') startLocal.x = sign * startDist;
-          else startLocal.y = sign * startDist;
+        endLocal.x = 0;
+        endLocal.y = local.y;
+      }
+
+      const tickIndex = sign === 1 ? 0 : 1;
+      const tickObj = this.axisTicks[axis]
+        ? this.axisTicks[axis][tickIndex]
+        : null;
+
+      if (tickObj) {
+        const tickPos = tickObj.position;
+        const halfLen = this.tickDims.length / 2;
+        const sphereR = this.tickDims.sphereRadius;
+        const centerDist =
+          axis === 'x' ? Math.abs(tickPos.x) : Math.abs(tickPos.y);
+        const innerBound = centerDist - halfLen - sphereR;
+        const outerBound = centerDist + halfLen + sphereR;
+        const cursorDist = Math.abs(val);
+        const gap = this.tickDims.length * 0.5;
+
+        if (cursorDist < innerBound) {
+          // Inside ticks: draw from origin to cursor
         } else {
-          if (cursorDist > innerBound) {
-            this.indexIndicator.visible = false;
+          const startDist = outerBound + gap;
+          if (cursorDist > startDist) {
+            if (axis === 'x') startLocal.x = sign * startDist;
+            else startLocal.y = sign * startDist;
+          } else {
+            if (cursorDist > innerBound) {
+              this.indexIndicator.visible = false;
+            }
           }
         }
       }
-    }
 
-    if (this.indexIndicator.visible) {
-      const T = this._computeTransformMatrix();
-      const startWorld = startLocal.clone().applyMatrix4(T);
-      const endWorld = endLocal.applyMatrix4(T);
+      if (this.indexIndicator.visible) {
+        const T = this._computeTransformMatrix();
+        const startWorld = startLocal.clone().applyMatrix4(T);
+        const endWorld = endLocal.applyMatrix4(T);
 
-      const positions = [
-        startWorld.x,
-        startWorld.y,
-        startWorld.z,
-        endWorld.x,
-        endWorld.y,
-        endWorld.z,
-      ];
-      this.indexIndicator.geometry.setPositions(positions);
+        const positions = [
+          startWorld.x,
+          startWorld.y,
+          startWorld.z,
+          endWorld.x,
+          endWorld.y,
+          endWorld.z,
+        ];
+        this.indexIndicator.geometry.setPositions(positions);
 
-      if (this.threeDView && this.threeDView.renderer) {
-        const canvas = this.threeDView.renderer.domElement;
-        this.indexIndicator.material.resolution.set(
-          canvas.clientWidth,
-          canvas.clientHeight
-        );
+        if (this.threeDView && this.threeDView.renderer) {
+          const canvas = this.threeDView.renderer.domElement;
+          this.indexIndicator.material.resolution.set(
+            canvas.clientWidth,
+            canvas.clientHeight
+          );
+        }
+
+        this.indexIndicator.renderOrder = 99999;
       }
-
-      this.indexIndicator.renderOrder = 99999;
     }
-  }
   setAxisAnimation(axis) {
     if (this.activeAnimationAxis === axis) return;
 
@@ -743,33 +745,40 @@ class AccuDraw {
   }
 
   destroy() {
-    if (this.ui) {
-      if (typeof this.ui.destroy === 'function') {
-        try { this.ui.destroy(); } catch (e) {}
-      } else if (typeof this.ui.hide === 'function') {
-        try { this.ui.hide(); } catch (e) {}
+      this._isAnimatingAxes = false;
+      this.activeAnimationAxis = null;
+      if (this.ui) {
+        if (typeof this.ui.destroy === 'function') {
+          try { this.ui.destroy(); } catch (e) {}
+        } else if (typeof this.ui.hide === 'function') {
+          try { this.ui.hide(); } catch (e) {}
+        }
+        this.ui = null;
       }
-      this.ui = null;
-    }
-    if (this.projectedMarker) {
-      if (this.projectedMarker.parent) {
-        this.projectedMarker.parent.remove(this.projectedMarker);
+      if (this.projectedMarker) {
+        this.projectedMarker.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
+        if (this.projectedMarker.parent) {
+          this.projectedMarker.parent.remove(this.projectedMarker);
+        }
+        this.projectedMarker = null;
       }
-      this.projectedMarker = null;
-    }
-    if (this.group) {
-      if (this.group.parent) {
-        this.group.parent.remove(this.group);
+      if (this.indexIndicator) {
+        if (this.indexIndicator.geometry) this.indexIndicator.geometry.dispose();
+        if (this.indexIndicator.material) this.indexIndicator.material.dispose();
+      }
+      if (this.group) {
+        this.group.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
+        if (this.group.parent) {
+          this.group.parent.remove(this.group);
+        }
       }
     }
-    if (this.decorationsGroup) {
-      this.decorationsGroup.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) obj.material.dispose();
-      });
-    }
-  }
-
   setStylePreset(preset = 'cyber') {
     this.options.stylePreset = preset;
     if (preset === 'steampunk') {
@@ -794,6 +803,16 @@ class AccuDraw {
     }
     this._createDecorations();
   }
+
+  setCursorVisible(visible) {
+      this._cursorVisible = Boolean(visible);
+      if (!this._cursorVisible) {
+        if (this.projectedMarker) this.projectedMarker.visible = false;
+        if (this.indexIndicator) this.indexIndicator.visible = false;
+      } else if (this.currentIndexTarget) {
+        this._updateIndexLineGeometry();
+      }
+    }
 }
 if (typeof window !== 'undefined') window.AccuDraw = AccuDraw;
 globalThis.AccuDraw = AccuDraw;
