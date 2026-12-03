@@ -1,8 +1,9 @@
 {
   "name": "accuCad",
-  "version": "1.0.3",
+  "version": "1.0.5",
   "description": "Precision 2D/3D CAD Drawing & Geometric Constraint Snapping Engine (Three.js WebGL & AccuDraw)",
   "type": "luno-web-app",
+  "mainClass": "Main",
   "entrypoint": {
     "file": "js/Main.js",
     "class": "Main",
@@ -50,6 +51,7 @@
     "js/commands/ScaleElementCommand.js",
     "js/elements/ArcElement.js",
     "js/elements/CadElement.js",
+    "js/elements/Object3DElement.js",
     "js/elements/CapsuleElement.js",
     "js/elements/CurveElement.js",
     "js/elements/PathElement.js",
@@ -66,6 +68,8 @@
   ],
   "library": [
     "AppColorUtils.js",
+    "CadModules.js",
+    "AccuDrawManipulator.js",
     "ColorPicker.js",
     "HueRingCP.js",
     "KeyCommandHandler.js",
@@ -102,6 +106,7 @@
       "accuCad/js/HighlightUtilities.js",
       "accuCad/js/ModelLoader.js",
       "accuCad/js/ElementOperations.js",
+      "accuCad/js/elements/Object3DElement.js",
       "accuCad/js/commands/MoveElementCommand.js"
     ],
     "drawing-smartline": [
@@ -118,7 +123,7 @@
   },
   "visibilitySetDescriptions": {
     "slices-core": "Composable AccuCadSlices + AccuDraw squircle compass, logic & view math",
-    "snapping-and-models": "TentativePointHandler, GLB surface/vertex snapping & ElementOperations",
+    "snapping-and-models": "TentativePointHandler, GLB/Object3D snapping & ElementOperations",
     "drawing-smartline": "SmartLine corner rounding, Bezier spline solver & element primitives"
   }
 }

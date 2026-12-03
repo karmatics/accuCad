@@ -12,103 +12,153 @@ class CompassDrawBridge {
     this.mcpSessionId = null;
   }
 
-  // --- 1. Bentley iTwin AccuDrawHintBuilder Implementation ---
   createHintBuilder() {
-    const bridge = this;
-    const hints = {
-      origin: null,
-      rotation: null,
-      xAxis: null,
-      lockDistance: null,
-      lockAngle: null,
-      mode: null,
-      autoOrient: true
-    };
+      const bridge = this;
+      const hints = {
+        origin: null,
+        rotation: null,
+        xAxis: null,
+        lockDistance: null,
+        lockAngle: null,
+        mode: null,
+        interactionStyle: null, // 'click' | 'planeFlip' | 'axisGesture' | 'dial'
+        referenceObject: null,
+        allowedPlanes: null,
+        snapStep: null,
+        kinematics: null,
+        autoOrient: true
+      };
 
-    return {
-      setOrigin(pt) {
-        hints.origin = Array.isArray(pt) ? pt.slice() : [pt.x, pt.y, pt.z || 0];
-        return this;
-      },
-      setRotation(matrix) {
-        hints.rotation = matrix.map(r => [...r]);
-        return this;
-      },
-      setXAxis(vec) {
-        hints.xAxis = Array.isArray(vec) ? vec.slice() : [vec.x, vec.y, vec.z || 0];
-        return this;
-      },
-      setLockDistance(dist) {
-        hints.lockDistance = dist;
-        return this;
-      },
-      setLockAngle(deg) {
-        hints.lockAngle = deg;
-        return this;
-      },
-      setMode(mode) {
-        hints.mode = mode; // 'rectangular' | 'polar' | 'mixed'
-        return this;
-      },
-      sendHints(activate = true) {
-        if (!activate) return false;
-        return bridge.applyHints(hints);
-      }
-    };
-  }
+      return {
+        setOrigin(pt) {
+          hints.origin = Array.isArray(pt) ? pt.slice() : [pt.x, pt.y, pt.z || 0];
+          return this;
+        },
+        setRotation(matrix) {
+          hints.rotation = matrix.map(r => [...r]);
+          return this;
+        },
+        setXAxis(vec) {
+          hints.xAxis = Array.isArray(vec) ? vec.slice() : [vec.x, vec.y, vec.z || 0];
+          return this;
+        },
+        setLockDistance(dist) {
+          hints.lockDistance = dist;
+          return this;
+        },
+        setLockAngle(deg) {
+          hints.lockAngle = deg;
+          return this;
+        },
+        setMode(mode) {
+          hints.mode = mode;
+          return this;
+        },
+        setInteractionStyle(style) {
+          hints.interactionStyle = style;
+          return this;
+        },
+        setReferenceObject(obj) {
+          hints.referenceObject = obj;
+          return this;
+        },
+        setAllowedPlanes(planes) {
+          hints.allowedPlanes = Array.isArray(planes) ? planes.slice() : null;
+          return this;
+        },
+        setSnapStep(step) {
+          hints.snapStep = step;
+          return this;
+        },
+        setKinematics(kinematics) {
+          hints.kinematics = kinematics;
+          return this;
+        },
+        sendHints(activate = true) {
+          if (!activate) return false;
+          return bridge.applyHints(hints);
+        }
+      };
+    }
 
   applyHints(hints) {
-    const logic = this.controller?.accuDrawLogic;
-    if (!logic) return false;
+      const logic = this.controller?.accuDrawLogic;
+      if (!logic) return false;
 
-    if (hints.origin) {
-      this.controller.setOrigin(hints.origin);
-    }
-
-    if (hints.rotation) {
-      this.controller.rotationMatrix = hints.rotation;
-      if (this.controller.accuDraw) {
-        this.controller.accuDraw.setRotationAnimated(hints.rotation, 0.2);
+      if (hints.referenceObject) {
+        hints.referenceObject.updateMatrixWorld?.(true);
+        const q = new THREE.Quaternion();
+        hints.referenceObject.getWorldQuaternion(q);
+        const xV = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+        const yV = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+        const zV = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+        hints.rotation = [
+          [xV.x, xV.y, xV.z],
+          [yV.x, yV.y, yV.z],
+          [zV.x, zV.y, zV.z]
+        ];
       }
-      logic.setRotation(hints.rotation);
-    } else if (hints.xAxis) {
-      // Derive new ThreeAxes orthonormal basis from hint X-axis
-      const currentNormal = this.controller.rotationMatrix ? this.controller.rotationMatrix[2] : [0, 0, 1];
-      const zAxis = new THREE.Vector3(...currentNormal).normalize();
-      const xAxis = new THREE.Vector3(...hints.xAxis).normalize();
-      const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
 
-      const newMatrix = [
-        [xAxis.x, xAxis.y, xAxis.z],
-        [yAxis.x, yAxis.y, yAxis.z],
-        [zAxis.x, zAxis.y, zAxis.z]
-      ];
-      this.controller.rotationMatrix = newMatrix;
-      if (this.controller.accuDraw) {
-        this.controller.accuDraw.setRotationAnimated(newMatrix, 0.2);
+      if (hints.origin) {
+        this.controller.setOrigin(hintPointToArr(hints.origin));
       }
-      logic.setRotation(newMatrix);
+
+      if (hints.rotation) {
+        this.controller.rotationMatrix = hints.rotation;
+        if (this.controller.accuDraw) {
+          this.controller.accuDraw.setRotationAnimated(hints.rotation, 0.2);
+        }
+        logic.setRotation(hints.rotation);
+      } else if (hints.xAxis) {
+        const currentNormal = this.controller.rotationMatrix ? this.controller.rotationMatrix[2] : [0, 0, 1];
+        const zAxis = new THREE.Vector3(...currentNormal).normalize();
+        const xAxis = new THREE.Vector3(...hints.xAxis).normalize();
+        const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
+
+        const newMatrix = [
+          [xAxis.x, xAxis.y, xAxis.z],
+          [yAxis.x, yAxis.y, yAxis.z],
+          [zAxis.x, zAxis.y, zAxis.z]
+        ];
+        this.controller.rotationMatrix = newMatrix;
+        if (this.controller.accuDraw) {
+          this.controller.accuDraw.setRotationAnimated(newMatrix, 0.2);
+        }
+        logic.setRotation(newMatrix);
+      }
+
+      if (hints.mode) {
+        logic.setMode(hints.mode);
+      }
+
+      if (this.controller.manipulator) {
+        if (hints.interactionStyle) this.controller.manipulator.setMode(hints.interactionStyle);
+        if (hints.referenceObject !== undefined) this.controller.manipulator.setReferenceObject(hints.referenceObject);
+        if (hints.allowedPlanes) this.controller.manipulator.frame.setAllowedPlanes(hints.allowedPlanes);
+        if (typeof hints.snapStep === 'number') {
+          this.controller.manipulator.planeFlipper.snapStep = hints.snapStep;
+          this.controller.manipulator.axisGesture.snapStep = hints.snapStep;
+        }
+      }
+
+      if (typeof hints.lockDistance === 'number') {
+        logic.lockedValues.dist = hints.lockDistance;
+        logic.isLocked.dist = true;
+      }
+
+      if (typeof hints.lockAngle === 'number') {
+        logic.lockedValues.angle = hints.lockAngle;
+        logic.isLocked.angle = true;
+      }
+
+      logic.updateUiLocks();
+      this.controller.refreshMousePosition();
+      return true;
+
+      function hintPointToArr(pt) {
+        return Array.isArray(pt) ? pt.slice() : [pt.x, pt.y, pt.z || 0];
+      }
     }
-
-    if (hints.mode) {
-      logic.setMode(hints.mode);
-    }
-
-    if (typeof hints.lockDistance === 'number') {
-      logic.lockedValues.dist = hints.lockDistance;
-      logic.isLocked.dist = true;
-    }
-
-    if (typeof hints.lockAngle === 'number') {
-      logic.lockedValues.angle = hints.lockAngle;
-      logic.isLocked.angle = true;
-    }
-
-    logic.updateUiLocks();
-    this.controller.refreshMousePosition();
-    return true;
-  }
-
   // --- 2. CADCraft Mat4::ocs Normal Matrix Calculation ---
   computeOcsMatrix(normal) {
     // Direct parity with CADCraft crates/geom/src/mat.rs: Mat4::ocs

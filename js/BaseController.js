@@ -2,77 +2,76 @@
 class BaseController {
 
   constructor(threeDView, domElem) {
-      this.view = threeDView;
-      this.domElement = domElem || threeDView.renderer.domElement;
-      this.cadElements = [];
+        this.view = threeDView;
+        this.domElement = domElem || threeDView.renderer.domElement;
+        this.cadElements = [];
 
-      this.currentColor = '#0088FF';
-      this.lineWidth = 4;
-      this.origin = [0, 0, 0];
-      this.basePlaneMatrix = [
-        [1, 0, 0],
-        [0, 0, -1],
-        [0, 1, 0]
-      ];
-      this.rotationMatrix = [
-        [1, 0, 0],
-        [0, 0, -1],
-        [0, 1, 0]
-      ];
-      this.originVisible = true;
-      this.floatingOrigin = true;
-      this.zPlaneLocked = false;
-      this.activeCommand = null;
-      this.commands = {};
-      this.previousPoints = [];
-      this.gridHelper = new THREE.GridHelper(20, 20);
-      this.gridHelper.userData.isPickable = false;
-      this.view.scene.add(this.gridHelper);
-      this.tentativeMarker = null;
-      this.tentativeProjectionLine = null;
-      this._highlightedElement = null;
-      this._tentativeTimeout = null;
-      this._lastMousePosition = null;
-      this._lastWorldPoint = null;
-      this._lastControlMousePos = null;
-      this._ctrlDown = false;
-      this._lockedHoverPoint = null;
-      this._lastMetaWorldPoint = null;
-      this.indexEnabled = true;
-      this.indexTolerance = 0.2;
-      this._shiftDown = false;
+        this.currentColor = '#0088FF';
+        this.lineWidth = 4;
+        this.origin = [0, 0, 0];
+        this.basePlaneMatrix = [
+          [1, 0, 0],
+          [0, 0, -1],
+          [0, 1, 0]
+        ];
+        this.rotationMatrix = [
+          [1, 0, 0],
+          [0, 0, -1],
+          [0, 1, 0]
+        ];
+        this.originVisible = true;
+        this.floatingOrigin = true;
+        this.zPlaneLocked = false;
+        this.wheelZoomMode = 'always';
+        this.viewControlMode = 'modifiers';
+        this.activeCommand = null;
+        this.commands = {};
+        this.previousPoints = [];
+        this.gridHelper = new THREE.GridHelper(20, 20);
+        this.gridHelper.userData.isPickable = false;
+        this.view.scene.add(this.gridHelper);
+        this.tentativeMarker = null;
+        this.tentativeProjectionLine = null;
+        this._highlightedElement = null;
+        this._tentativeTimeout = null;
+        this._lastMousePosition = null;
+        this._lastWorldPoint = null;
+        this._lastControlMousePos = null;
+        this._ctrlDown = false;
+        this._lockedHoverPoint = null;
+        this._lastMetaWorldPoint = null;
+        this.indexEnabled = true;
+        this.indexTolerance = 0.2;
+        this._shiftDown = false;
 
-      this.commandControlValue = 0.25;
+        this.commandControlValue = 0.25;
 
-      this.chordThreshold = 50;
-      this.leftDownTime = null;
-      this.rightDownTime = null;
-      this.pendingClickTimer = null;
+        this.chordThreshold = 50;
+        this.leftDownTime = null;
+        this.rightDownTime = null;
+        this.pendingClickTimer = null;
 
-      this.accuDrawLogic = new AccuDrawLogic(this);
+        this.accuDrawLogic = new AccuDrawLogic(this);
 
-      // Instantiates the headless contract bridge connecting CADCraft, iTwin hints, and MCP
-      if (typeof CompassDrawBridge !== 'undefined') {
-        this.compassDrawBridge = new CompassDrawBridge(this);
-        this.compassDrawBridge.listenHostPostMessages();
-      } else {
-        this.compassDrawBridge = null;
+        if (typeof CompassDrawBridge !== 'undefined') {
+          this.compassDrawBridge = new CompassDrawBridge(this);
+          this.compassDrawBridge.listenHostPostMessages();
+        } else {
+          this.compassDrawBridge = null;
+        }
+
+        BaseController.activeController = this;
+
+        if (this.domElement) {
+          this._focusListener = () => {
+            BaseController.activeController = this;
+          };
+          this.domElement.addEventListener('pointerdown', this._focusListener, { capture: true, passive: true });
+          this.domElement.addEventListener('mouseenter', this._focusListener, { passive: true });
+        }
+
+        EventHandlers.setupEventListeners(this);
       }
-
-      // Set as the active global controller for unified key routing
-      BaseController.activeController = this;
-
-      // Listen for pointer activation to dynamically transfer active controller focus
-      if (this.domElement) {
-        this._focusListener = () => {
-          BaseController.activeController = this;
-        };
-        this.domElement.addEventListener('pointerdown', this._focusListener, { capture: true, passive: true });
-        this.domElement.addEventListener('mouseenter', this._focusListener, { passive: true });
-      }
-
-      EventHandlers.setupEventListeners(this);
-    }
   _storePoint(pointData) {
     this.previousPoints.push(pointData);
     if (this.previousPoints.length > 10) {
@@ -85,23 +84,41 @@ class BaseController {
   }
 
   setCommand(newCommand) {
-      if (this.activeCommand && typeof this.activeCommand.reset === 'function') {
-        this.activeCommand.reset();
+        if (this.activeCommand && typeof this.activeCommand.reset === 'function') {
+          this.activeCommand.reset();
+        }
+        this.activeCommand = newCommand || null;
+        this.viewModeActive = !this.activeCommand;
+
+        if (this.accuDraw) {
+          const show = Boolean(this.activeCommand);
+          this.accuDraw.getObject3D().visible = show;
+          this.accuDraw.setCursorVisible(show);
+          if (this.accuDraw.ui) {
+            if (show && this._accuDrawUiWasVisible) this.accuDraw.ui.show();
+            else if (!show) {
+              this._accuDrawUiWasVisible = this.accuDraw.ui.outerBox?.style.display !== 'none';
+              this.accuDraw.ui.hide();
+            }
+          }
+        }
+        if (!this.activeCommand && typeof TentativePointHandler !== 'undefined') {
+          TentativePointHandler._clearTentativePoint(this, true);
+        }
+
+        window.dispatchEvent(new CustomEvent('accucad-tool-changed', { detail: this.activeCommand }));
       }
-      this.activeCommand = newCommand;
-
-      // Dispatch high-performance custom event to trigger side panel redraw only when tool actually changes
-      window.dispatchEvent(new CustomEvent('accucad-tool-changed', { detail: newCommand }));
-    }
-
   setCommandByName(name) {
-    if (this.commands[name]) {
-      this.setCommand(this.commands[name]);
-    } else {
-      console.warn(`Command "${name}" not found.`);
+      if (name === 'orbit' || !name) {
+        this.setCommand(null);
+        return;
+      }
+      if (this.commands[name]) {
+        this.setCommand(this.commands[name]);
+      } else {
+        console.warn(`Command "${name}" not found.`);
+      }
     }
-  }
-
   setDrawingPlane(planeType) {
     const PLANE_ROTATION_MATRICES = {
       front: [
@@ -448,6 +465,19 @@ class BaseController {
         EventHandlers.handleKeyDown(this, event);
       }
     }
+
+  addObject3D(object3D, options = {}) {
+        if (!object3D) return null;
+        if (this.view?.scene && object3D.parent !== this.view.scene) {
+          this.view.scene.add(object3D);
+        }
+        if (typeof Object3DElement !== 'undefined') {
+          const el = new Object3DElement(object3D, options);
+          this.cadElements.push(el);
+          return el;
+        }
+        return null;
+      }
 }
 if (typeof window !== 'undefined') window.BaseController = BaseController;
 globalThis.BaseController = BaseController;

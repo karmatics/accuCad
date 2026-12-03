@@ -5,22 +5,24 @@ class ElementOperations {
       this.materialSettings = { materialType: 'physical', metalness: 0.0, roughness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.1, removeTextures: true, color: null, scope: 'all' };
       this._staticsInitialized = true;
     }
-  
-  static deleteElement(element, cadElements) {
-      if (!element || !element.threejsObject) {
-        console.warn('No valid element provided for deletion');
-        return;
-      }
-      const threejsObject = element.threejsObject;
-      if (threejsObject.parent) {
-        threejsObject.parent.remove(threejsObject);
-      }
-      if (cadElements) {
-        const index = cadElements.indexOf(element);
-        if (index !== -1) cadElements.splice(index, 1);
-      }
-    }
 
+  static deleteElement(element, cadElements) {
+        if (!element) {
+          console.warn('No valid element provided for deletion');
+          return;
+        }
+        if (typeof element.dispose === 'function') {
+          try { element.dispose(); } catch (e) {}
+        }
+        const threejsObject = element.threejsObject;
+        if (threejsObject && threejsObject.parent) {
+          threejsObject.parent.remove(threejsObject);
+        }
+        if (cadElements) {
+          const index = cadElements.indexOf(element);
+          if (index !== -1) cadElements.splice(index, 1);
+        }
+      }
   static wireframeElement(element, options = {}) {
       const defaultOptions = {
         showEdgesOnly: true,
@@ -358,155 +360,190 @@ class ElementOperations {
       return newElement;
     }
 
-
   static backupState(el) {
-      if (!el) return null;
-      if (el.type === 'path') {
-        return {
-          vertices: el.vertices.map(v => ({ point: [...v.point], radius: v.radius })),
-          closed: el.closed
-        };
-      } else if (el.type === 'capsule') {
-        return {
-          start: [...el.start],
-          end: [...el.end],
-          radius: el.radius
-        };
-      } else if (el.type === 'rectangle') {
-        return {
-          start: [...el.start],
-          end: [...el.end],
-          rotationMatrix: el.rotationMatrix ? el.rotationMatrix.map(row => [...row]) : null
-        };
-      } else if (el.type === 'arc') {
-        return {
-          startPt: [...el.startPt],
-          center: [...el.center],
-          endPt: [...el.endPt]
-        };
-      } else if (el.type === 'curve') {
-        return {
-          controlPoints: el.controlPoints.map(p => [...p])
-        };
-      } else if (el.type === 'circle') {
-        return {
-          points: el.points.map(p => [...p])
-        };
+        if (!el) return null;
+        if (el.type === 'path') {
+          return {
+            vertices: el.vertices.map(v => ({ point: [...v.point], radius: v.radius })),
+            closed: el.closed
+          };
+        } else if (el.type === 'capsule') {
+          return {
+            start: [...el.start],
+            end: [...el.end],
+            radius: el.radius
+          };
+        } else if (el.type === 'rectangle') {
+          return {
+            start: [...el.start],
+            end: [...el.end],
+            rotationMatrix: el.rotationMatrix ? el.rotationMatrix.map(row => [...row]) : null
+          };
+        } else if (el.type === 'arc') {
+          return {
+            startPt: [...el.startPt],
+            center: [...el.center],
+            endPt: [...el.endPt]
+          };
+        } else if (el.type === 'curve') {
+          return {
+            controlPoints: el.controlPoints.map(p => [...p])
+          };
+        } else if (el.type === 'circle') {
+          return {
+            points: el.points.map(p => [...p])
+          };
+        } else if (el.type === 'object3d') {
+          return {
+            position: [...el.position],
+            quaternion: [...el.quaternion],
+            scale: [...el.scale]
+          };
+        }
+        return null;
       }
-      return null;
-    }
 
   static ghostOriginal(el) {
-      if (!el || !el.threejsObject) return;
-      el.threejsObject.traverse(child => {
-        if (child.material) {
-          if (!child.userData.originalMaterial) {
-            child.userData.originalMaterial = child.material;
+          if (!el || !el.threejsObject) return;
+          if (typeof HighlightUtilities !== 'undefined') {
+            HighlightUtilities.removeHighlight(el);
           }
-          child.material = child.material.clone();
-          child.material.transparent = true;
-          child.material.opacity = 0.25;
-          if (child.material.color) {
-            child.material.color.setHex(0x888888); // Translucent Grey Ghost
-          }
+          el.threejsObject.traverse(child => {
+            if (child.material) {
+              if (!child.userData.originalMaterial) {
+                child.userData.originalMaterial = child.material;
+              }
+              const cloneOne = (m) => {
+                if (!m || typeof m.clone !== 'function') return m;
+                const c = m.clone();
+                c.transparent = true;
+                c.opacity = 0.25;
+                if (c.color) c.color.setHex(0x888888);
+                return c;
+              };
+              child.material = Array.isArray(child.material)
+                ? child.material.map(cloneOne)
+                : cloneOne(child.material);
+            }
+          });
         }
-      });
-    }
-
   static restoreOriginal(el) {
-      if (!el || !el.threejsObject) return;
-      el.threejsObject.traverse(child => {
-        if (child.userData.originalMaterial) {
-          child.material = child.userData.originalMaterial;
-          delete child.userData.originalMaterial;
-        }
-      });
-      el.threejsObject.visible = true;
-    }
+        if (!el || !el.threejsObject) return;
+        el.threejsObject.traverse(child => {
+          if (child.userData.originalMaterial) {
+            const ghostMat = child.material;
+            child.material = child.userData.originalMaterial;
+            delete child.userData.originalMaterial;
+            if (ghostMat && ghostMat !== child.material) {
+              if (Array.isArray(ghostMat)) ghostMat.forEach(m => m?.dispose?.());
+              else ghostMat.dispose?.();
+            }
+          }
+        });
+        el.threejsObject.visible = true;
+      }
 
   static disposeObject(object) {
-      if (!object) return;
-      object.traverse((child) => {
-        if (child.geometry) child.geometry.dispose();
-        if (child.material) {
-          if (Array.isArray(child.material)) {
-            child.material.forEach((mat) => mat.dispose());
-          } else {
-            child.material.dispose();
+        if (!object) return;
+        object.traverse((child) => {
+          if (child.geometry && !child.userData?._sharedGeometry) {
+            child.geometry.dispose();
           }
-        }
-      });
-    }
-
-  static handleHover(controller, data) {
-      const event = data.event;
-      if (!event) return null;
-
-      const canvasRect = controller.domElement.getBoundingClientRect();
-      if (canvasRect.width <= 0 || canvasRect.height <= 0) return null;
-
-      const mouse = new THREE.Vector2(
-        ((event.clientX - canvasRect.left) / canvasRect.width) * 2 - 1,
-        -((event.clientY - canvasRect.top) / canvasRect.height) * 2 + 1
-      );
-
-      const camera = controller.view.camera;
-      const raycaster = new THREE.Raycaster();
-      raycaster.params.Line.threshold = 0.15;
-      raycaster.setFromCamera(mouse, camera);
-
-      const candidates = [];
-      controller.cadElements.forEach((el) => {
-        if (el.threejsObject && el.threejsObject.visible) {
-          candidates.push(el.threejsObject);
-        }
-      });
-
-      const intersections = raycaster.intersectObjects(candidates, true);
-      let pickedElement = null;
-
-      if (intersections.length > 0) {
-        const hitObj = intersections[0].object;
-        pickedElement = controller.cadElements.find(el => {
-          let matches = false;
-          if (el.threejsObject) {
-            el.threejsObject.traverse(child => {
-              if (child === hitObj) matches = true;
-            });
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach((mat) => mat?.dispose?.());
+            } else {
+              child.material.dispose?.();
+            }
           }
-          return matches;
         });
       }
-      return pickedElement;
-    }
 
+  static handleHover(controller, data) {
+        const event = data.event;
+        if (!event) return null;
+
+        const canvasRect = controller.domElement.getBoundingClientRect();
+        if (canvasRect.width <= 0 || canvasRect.height <= 0) return null;
+
+        const mouse = new THREE.Vector2(
+          ((event.clientX - canvasRect.left) / canvasRect.width) * 2 - 1,
+          -((event.clientY - canvasRect.top) / canvasRect.height) * 2 + 1
+        );
+
+        const camera = controller.view.camera;
+        const raycaster = new THREE.Raycaster();
+        raycaster.params.Line.threshold = 0.15;
+        raycaster.setFromCamera(mouse, camera);
+
+        const candidates = [];
+        controller.cadElements.forEach((el) => {
+          if (el.threejsObject && el.threejsObject.visible && !el.isTemporary) {
+            candidates.push(el.threejsObject);
+          }
+        });
+
+        const intersections = raycaster.intersectObjects(candidates, true).filter((hit) => {
+          let cur = hit.object;
+          while (cur) {
+            if (!cur.visible) return false;
+            if (cur.userData?.isPickable === false || cur.userData?.isWireCage || cur.userData?.isInspectorOverlay || cur.userData?.isInspectorHelper || cur.userData?.isCompassPart) {
+              return false;
+            }
+            cur = cur.parent;
+          }
+          return true;
+        });
+        let pickedElement = null;
+
+        if (intersections.length > 0) {
+          const hitObj = intersections[0].object;
+          pickedElement = controller.cadElements.find(el => {
+            let matches = false;
+            if (el.threejsObject) {
+              el.threejsObject.traverse(child => {
+                if (child === hitObj) matches = true;
+              });
+            }
+            return matches;
+          });
+        }
+        return pickedElement;
+      }
   static rebuildPermanentVisual(controller, el) {
-      if (el.threejsObject) {
-        controller.view.scene.remove(el.threejsObject);
-        ElementOperations.disposeObject(el.threejsObject);
-      }
+        if (el.type === 'object3d') {
+          if (typeof el.updateDimensions === 'function') el.updateDimensions();
+          if (el.threejsObject && controller?.view?.scene && el.threejsObject.parent !== controller.view.scene) {
+            controller.view.scene.add(el.threejsObject);
+          }
+          return;
+        }
 
-      if (el.type === 'path') {
-        const cmd = new DrawPathCommand(controller);
-        cmd.tempElement = el;
-        cmd.updatePermanentGeometry();
-      } else if (el.type === 'capsule') {
-        const cmd = new DrawCapsuleCommand(controller);
-        cmd.tempElement = el;
-        cmd.finalizeCapsule();
-      } else if (el.type === 'rectangle') {
-        const cmd = new DrawRectangleCommand(controller);
-        cmd.tempElement = el;
-        cmd.finalizeRectangle();
-      } else if (el.type === 'arc') {
-        ElementOperations.buildVisualArc(controller, el);
-      } else if (el.type === 'curve') {
-        ElementOperations.buildVisualCurve(controller, el);
-      } else if (el.type === 'circle') {
-        ElementOperations.buildVisualCircle(controller, el);
-      }
-    }
+        if (el.threejsObject) {
+          controller.view.scene.remove(el.threejsObject);
+          ElementOperations.disposeObject(el.threejsObject);
+        }
 
+        if (el.type === 'path') {
+          const cmd = new DrawPathCommand(controller);
+          cmd.tempElement = el;
+          cmd.updatePermanentGeometry();
+        } else if (el.type === 'capsule') {
+          const cmd = new DrawCapsuleCommand(controller);
+          cmd.tempElement = el;
+          cmd.finalizeCapsule();
+        } else if (el.type === 'rectangle') {
+          const cmd = new DrawRectangleCommand(controller);
+          cmd.tempElement = el;
+          cmd.finalizeRectangle();
+        } else if (el.type === 'arc') {
+          ElementOperations.buildVisualArc(controller, el);
+        } else if (el.type === 'curve') {
+          ElementOperations.buildVisualCurve(controller, el);
+        } else if (el.type === 'circle') {
+          ElementOperations.buildVisualCircle(controller, el);
+        }
+      }
   static buildVisualArc(controller, el) {
       const cmd = new DrawArcCommand(controller);
       const arcData = cmd.computeArcData(el.startPt, el.center, el.endPt);
@@ -602,49 +639,56 @@ class ElementOperations {
     }
 
   static renderPreviewObject(controller, el) {
-      let obj = null;
+        let obj = null;
 
-      if (el.type === 'path') {
-        const cmd = new DrawPathCommand(controller);
-        cmd.tempElement = el;
-        cmd.updatePermanentGeometry();
-        obj = el.threejsObject;
-        el.threejsObject = null;
-      } else if (el.type === 'capsule') {
-        const cmd = new DrawCapsuleCommand(controller);
-        obj = cmd.renderVisual(el, true);
-      } else if (el.type === 'rectangle') {
-        const cmd = new DrawRectangleCommand(controller);
-        obj = cmd.renderVisual(el, true);
-      } else if (el.type === 'arc') {
-        ElementOperations.buildVisualArc(controller, el);
-        obj = el.threejsObject;
-        el.threejsObject = null;
-      } else if (el.type === 'curve') {
-        ElementOperations.buildVisualCurve(controller, el);
-        obj = el.threejsObject;
-        el.threejsObject = null;
-      } else if (el.type === 'circle') {
-        const cmd = new DrawCircleCommand(controller);
-        obj = cmd.createCircleVisual(el.points[0], el.points[1] || [el.points[0][0] + 1, el.points[0][1], el.points[0][2]], true);
-      }
+        if (el.type === 'path') {
+          const cmd = new DrawPathCommand(controller);
+          cmd.tempElement = el;
+          cmd.updatePermanentGeometry();
+          obj = el.threejsObject;
+          el.threejsObject = null;
+        } else if (el.type === 'capsule') {
+          const cmd = new DrawCapsuleCommand(controller);
+          obj = cmd.renderVisual(el, true);
+        } else if (el.type === 'rectangle') {
+          const cmd = new DrawRectangleCommand(controller);
+          obj = cmd.renderVisual(el, true);
+        } else if (el.type === 'arc') {
+          ElementOperations.buildVisualArc(controller, el);
+          obj = el.threejsObject;
+          el.threejsObject = null;
+        } else if (el.type === 'curve') {
+          ElementOperations.buildVisualCurve(controller, el);
+          obj = el.threejsObject;
+          el.threejsObject = null;
+        } else if (el.type === 'circle') {
+          const cmd = new DrawCircleCommand(controller);
+          obj = cmd.createCircleVisual(el.points[0], el.points[1] || [el.points[0][0] + 1, el.points[0][1], el.points[0][2]], true);
+        } else if (el.type === 'object3d') {
+          obj = el.threejsObject;
+          el.threejsObject = null;
+        }
 
-      if (obj) {
-        obj.traverse(child => {
-          if (child.material) {
-            child.material = child.material.clone();
-            child.material.transparent = true;
-            child.material.opacity = 0.45;
-            if (child.material.color) {
-              child.material.color.setHex(0xffff00); // Dynamic Yellow transform preview
+        if (obj) {
+          const makeYellow = (mat) => {
+            if (!mat || typeof mat.clone !== 'function') return mat;
+            const c = mat.clone();
+            c.transparent = true;
+            c.opacity = 0.45;
+            if (c.color) c.color.setHex(0xffff00);
+            return c;
+          };
+          obj.traverse(child => {
+            if (child.material) {
+              child.material = Array.isArray(child.material)
+                ? child.material.map(makeYellow)
+                : makeYellow(child.material);
             }
-          }
-        });
+          });
+        }
+
+        return obj;
       }
-
-      return obj;
-    }
-
   static applyMaterialPreset(target, presetName = 'clearcoat') {
       if (!target) return false;
 

@@ -47,276 +47,313 @@ class SmartDrawKeys {
     }
 
   static registerAccuDrawCommands(kch, baseController) {
-      kch.addKeyCommand(
-        '&keyboard shortcuts',
-        '',
-        'show keyboard shortcuts',
-        function (type) {
+          const isAccuDrawOn = () => {
+            const bc = baseController || BaseController.getActiveController();
+            return Boolean(bc && !bc.viewModeActive && bc.accuDrawActive !== false);
+          };
+
+          kch.addKeyCommand(
+            '&keyboard shortcuts',
+            '',
+            'show keyboard shortcuts',
+            function (type) {
+              const bc = baseController || BaseController.getActiveController();
+              switch (type) {
+                case 'command':
+                  SmartDrawKeys.showHelpDialog(bc, kch);
+                  return null;
+                case 'queryactive':
+                  return true;
+              }
+            }
+          );
+
+          kch.addKeyCommand('lock', '', 'smart lock', function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            switch (type) {
+              case 'command':
+                if (bc?.accuDrawLogic) {
+                  bc.accuDrawLogic.handleSmartLock();
+                }
+                return 'Smart Lock';
+              case 'queryactive':
+                if (!isAccuDrawOn()) return false;
+                if (bc?.accuDrawLogic) {
+                  const l = bc.accuDrawLogic;
+                  const anyLocked =
+                    l.isLocked.x ||
+                    l.isLocked.y ||
+                    l.isLocked.dist ||
+                    l.isLocked.angle;
+                  this.statusText = anyLocked ? ' (locked)' : '';
+                }
+                return true;
+            }
+          });
+
+          kch.addKeyCommand('SPACE', '', 'mode toggle', function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            switch (type) {
+              case 'command':
+                if (bc?.accuDrawLogic) {
+                  bc.accuDrawLogic.switchMode();
+                }
+                return 'Mode: ' + (bc?.accuDrawLogic ? bc.accuDrawLogic.mode : '?');
+              case 'queryactive':
+                if (!isAccuDrawOn()) return false;
+                if (bc?.accuDrawLogic) {
+                  this.statusText = ' (' + bc.accuDrawLogic.mode + ')';
+                }
+                return true;
+            }
+          });
+
+          kch.addKeyCommand('g', '', 'set origin (home-row)', function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            if (type === 'command' && bc) {
+              const pointToUse = bc._tentativeOriginalPoint || bc.getLastWorldPoint();
+              if (pointToUse) {
+                bc.setOrigin(pointToUse);
+              }
+              if (bc._tentativeOriginalPoint && typeof TentativePointHandler !== 'undefined') {
+                TentativePointHandler._clearTentativePoint(bc);
+              }
+              return 'Origin Set [G]';
+            }
+            if (type === 'queryactive') return isAccuDrawOn();
+          });
+
+          kch.addKeyCommand('&get origin', '', 'origin (legacy)', function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            if (type === 'command' && bc) {
+              const pointToUse = bc._tentativeOriginalPoint || bc.getLastWorldPoint();
+              if (pointToUse) {
+                bc.setOrigin(pointToUse);
+              }
+              if (bc._tentativeOriginalPoint && typeof TentativePointHandler !== 'undefined') {
+                TentativePointHandler._clearTentativePoint(bc);
+              }
+              return 'Origin Set [O]';
+            }
+            if (type === 'queryactive') return isAccuDrawOn();
+          });
+
+          kch.addKeyCommand('n', '', 'nearest element intersection snap', function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            if (type === 'command' && bc) {
+              if (bc.accuDrawLogic) {
+                bc.accuDrawLogic.snapMode = 'nearest_intersection';
+              }
+              bc.refreshMousePosition();
+              return 'Nearest Intersection Snap [N]';
+            }
+            if (type === 'queryactive') return isAccuDrawOn();
+          });
+
+          kch.addKeyCommand('q', '', 'align to surface normal', function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            if (type === 'command' && bc) {
+              if (bc._tentativeNormal) {
+                const normal = bc._tentativeNormal;
+                const zAxis = new THREE.Vector3(...normal).normalize();
+                const up = Math.abs(zAxis.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+                const xAxis = new THREE.Vector3().crossVectors(up, zAxis).normalize();
+                const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
+
+                const matrix = [
+                  [xAxis.x, xAxis.y, xAxis.z],
+                  [yAxis.x, yAxis.y, yAxis.z],
+                  [zAxis.x, zAxis.y, zAxis.z]
+                ];
+
+                bc.rotationMatrix = matrix;
+                if (bc.accuDraw) {
+                  bc.accuDraw.setRotationAnimated(matrix, 0.3);
+                }
+                if (bc.accuDrawLogic) {
+                  bc.accuDrawLogic.setRotation(matrix);
+                }
+                bc.refreshMousePosition();
+                return 'Aligned to Surface Normal';
+              }
+              return 'No surface normal selected';
+            }
+            if (type === 'queryactive') return isAccuDrawOn();
+          });
+
+          kch.addKeyCommand('x', '', 'lock X', function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            if (type === 'command' && bc?.accuDrawLogic) {
+              bc.accuDrawLogic.toggleLock('x');
+              return 'X Toggled';
+            }
+            if (type === 'queryactive') return isAccuDrawOn();
+          });
+
+          kch.addKeyCommand('y', '', 'lock Y', function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            if (type === 'command' && bc?.accuDrawLogic) {
+              bc.accuDrawLogic.toggleLock('y');
+              return 'Y Toggled';
+            }
+            if (type === 'queryactive') return isAccuDrawOn();
+          });
+
+          kch.addKeyCommand('z', '', 'lock Z', function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            if (type === 'command' && bc) {
+              if (bc.accuDrawLogic) {
+                bc.accuDrawLogic.toggleLock('z');
+                bc.zPlaneLocked = bc.accuDrawLogic.isLocked.z;
+              } else {
+                bc.zPlaneLocked = !bc.zPlaneLocked;
+              }
+              bc.refreshMousePosition();
+              return 'Z ' + (bc.zPlaneLocked ? 'Locked' : 'Unlocked');
+            }
+            if (type === 'queryactive') return isAccuDrawOn();
+          });
+
+          const addAlign = (sub, desc, fn) => {
+            kch.addKeyCommand('&align', sub, desc, function (type) {
+              const bc = baseController || BaseController.getActiveController();
+              if (type === 'command' && bc) return fn(bc);
+              if (type === 'queryactive') return isAccuDrawOn();
+            });
+          };
+          addAlign('top', 'AT: Align compass to Top plane', (bc) => { bc._localFrameActive = false; bc.setDrawingPlane('top'); return 'Plane: Top'; });
+          addAlign('front', 'AF: Align compass to Front plane', (bc) => { bc._localFrameActive = false; bc.setDrawingPlane('front'); return 'Plane: Front'; });
+          addAlign('side', 'AS: Align compass to Side plane', (bc) => { bc._localFrameActive = false; bc.setDrawingPlane('side'); return 'Plane: Side'; });
+          addAlign('view', 'AV: Align compass to Camera View', (bc) => { bc._localFrameActive = false; bc.setDrawingPlane('view'); return 'Plane: View'; });
+          addAlign('&local', 'AL: Align compass to Object-Local coords', (bc) => {
+            if (bc._contextObject && typeof bc.alignToObject === 'function') {
+              bc.alignToObject(bc._contextObject);
+              return 'Local Object Coords';
+            }
+            return 'No context object';
+          });
+          addAlign('&world', 'AW: Reset to World coordinates', (bc) => {
+            bc._localFrameActive = false;
+            bc.setDrawingPlane('top');
+            return 'World Coords';
+          });
+        }
+
+  static registerDrawingCommands(kch, baseController) {
+        const regTool = (label, desc, cmdKey) => {
+          kch.addKeyCommand('command', label, desc, function (type) {
+            const bc = baseController || BaseController.getActiveController();
+            if (type === 'command' && bc) {
+              bc.setCommandByName(cmdKey);
+              return 'Tool: ' + cmdKey;
+            }
+            if (type === 'queryactive') {
+              return Boolean(bc && ((bc.commands && bc.commands[cmdKey]) || bc.canLoadCommand?.(cmdKey)));
+            }
+            if (type === 'querystate') {
+              return Boolean(bc?.activeCommand && bc.commands?.[cmdKey] === bc.activeCommand);
+            }
+          });
+        };
+
+        regTool('rectangle', 'CR: Switch to Rectangle', 'rectangle');
+        regTool('circle', 'CC: Switch to Circle', 'circle');
+        regTool('arc', 'CA: Switch to Arc', 'arc');
+        regTool('linear path', 'CL: Switch to Path', 'path');
+        regTool('bezier', 'CB: Switch to Curve', 'curve');
+        regTool('ca&psule', 'CP: Switch to Capsule', 'capsule');
+        regTool('move', 'CM: Switch to Move', 'move');
+        regTool('ro&tate', 'CT: Switch to Rotate', 'rotate');
+        regTool('scale', 'CS: Switch to Scale', 'scale');
+        regTool('delete', 'CD: Switch to Delete', 'delete');
+      }
+  static registerElementCommands(kch, baseController) {
+        kch.addKeyCommand('delete', '', '', function (type) {
           const bc = baseController || BaseController.getActiveController();
           switch (type) {
             case 'command':
-              SmartDrawKeys.showHelpDialog(bc, kch);
-              return null;
+              if (typeof ElementOperations !== 'undefined' && bc?.activeCommand && typeof bc.activeCommand.getSelectedElement === 'function') {
+                ElementOperations.deleteElement(
+                  bc.activeCommand.getSelectedElement(),
+                  bc.cadElements
+                );
+              }
+              return '';
             case 'queryactive':
-              return true;
+              this.statusText = ' ';
+              return Boolean(typeof ElementOperations !== 'undefined' && bc?.activeCommand?.getSelectedElement);
           }
-        }
-      );
-
-      kch.addKeyCommand('lock', '', 'smart lock', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        switch (type) {
-          case 'command':
-            if (bc?.accuDrawLogic) {
-              bc.accuDrawLogic.handleSmartLock();
-            }
-            return 'Smart Lock';
-          case 'queryactive':
-            if (bc?.accuDrawLogic) {
-              const l = bc.accuDrawLogic;
-              const anyLocked =
-                l.isLocked.x ||
-                l.isLocked.y ||
-                l.isLocked.dist ||
-                l.isLocked.angle;
-              this.statusText = anyLocked ? ' (locked)' : '';
-            }
-            return true;
-        }
-      });
-
-      kch.addKeyCommand('SPACE', '', 'mode toggle', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        switch (type) {
-          case 'command':
-            if (bc?.accuDrawLogic) {
-              bc.accuDrawLogic.switchMode();
-            }
-            return 'Mode: ' + (bc?.accuDrawLogic ? bc.accuDrawLogic.mode : '?');
-          case 'queryactive':
-            if (bc?.accuDrawLogic) {
-              this.statusText = ' (' + bc.accuDrawLogic.mode + ')';
-            }
-            return true;
-        }
-      });
-
-      kch.addKeyCommand('g', '', 'set origin (home-row)', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        if (type === 'command' && bc) {
-          const pointToUse = bc._tentativeOriginalPoint || bc.getLastWorldPoint();
-          if (pointToUse) {
-            bc.setOrigin(pointToUse);
-          }
-          if (bc._tentativeOriginalPoint && typeof TentativePointHandler !== 'undefined') {
-            TentativePointHandler._clearTentativePoint(bc);
-          }
-          return 'Origin Set [G]';
-        }
-        return true;
-      });
-
-      kch.addKeyCommand('&get origin', '', 'origin (legacy)', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        if (type === 'command' && bc) {
-          const pointToUse = bc._tentativeOriginalPoint || bc.getLastWorldPoint();
-          if (pointToUse) {
-            bc.setOrigin(pointToUse);
-          }
-          if (bc._tentativeOriginalPoint && typeof TentativePointHandler !== 'undefined') {
-            TentativePointHandler._clearTentativePoint(bc);
-          }
-          return 'Origin Set [O]';
-        }
-        return true;
-      });
-
-      kch.addKeyCommand('n', '', 'nearest element intersection snap', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        if (type === 'command' && bc) {
-          if (bc.accuDrawLogic) {
-            bc.accuDrawLogic.snapMode = 'nearest_intersection';
-          }
-          bc.refreshMousePosition();
-          return 'Nearest Intersection Snap [N]';
-        }
-        return true;
-      });
-
-      kch.addKeyCommand('q', '', 'align to surface normal', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        if (type === 'command' && bc) {
-          if (bc._tentativeNormal) {
-            const normal = bc._tentativeNormal;
-            const zAxis = new THREE.Vector3(...normal).normalize();
-            const up = Math.abs(zAxis.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
-            const xAxis = new THREE.Vector3().crossVectors(up, zAxis).normalize();
-            const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
-
-            const matrix = [
-              [xAxis.x, xAxis.y, xAxis.z],
-              [yAxis.x, yAxis.y, yAxis.z],
-              [zAxis.x, zAxis.y, zAxis.z]
-            ];
-
-            bc.rotationMatrix = matrix;
-            if (bc.accuDraw) {
-              bc.accuDraw.setRotationAnimated(matrix, 0.3);
-            }
-            if (bc.accuDrawLogic) {
-              bc.accuDrawLogic.setRotation(matrix);
-            }
-            bc.refreshMousePosition();
-            return 'Aligned to Surface Normal';
-          }
-          return 'No surface normal selected';
-        }
-        if (type === 'queryactive') return true;
-      });
-
-      kch.addKeyCommand('x', '', 'lock X', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        if (type === 'command' && bc?.accuDrawLogic) {
-          bc.accuDrawLogic.toggleLock('x');
-          return 'X Toggled';
-        }
-        return true;
-      });
-
-      kch.addKeyCommand('y', '', 'lock Y', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        if (type === 'command' && bc?.accuDrawLogic) {
-          bc.accuDrawLogic.toggleLock('y');
-          return 'Y Toggled';
-        }
-        return true;
-      });
-
-      kch.addKeyCommand('z', '', 'lock Z', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        if (type === 'command' && bc) {
-          if (bc.accuDrawLogic) {
-            bc.accuDrawLogic.toggleLock('z');
-            bc.zPlaneLocked = bc.accuDrawLogic.isLocked.z;
-          } else {
-            bc.zPlaneLocked = !bc.zPlaneLocked;
-          }
-          bc.refreshMousePosition();
-          return 'Z ' + (bc.zPlaneLocked ? 'Locked' : 'Unlocked');
-        }
-        return true;
-      });
-    }
-
-  static registerDrawingCommands(kch, baseController) {
-      const regTool = (label, desc, cmdKey) => {
-        kch.addKeyCommand('command', label, desc, function (type) {
-          const bc = baseController || BaseController.getActiveController();
-          if (type === 'command' && bc) bc.setCommandByName(cmdKey);
-          if (type === 'queryactive') return Boolean(bc && bc.commands && bc.commands[cmdKey]);
         });
-      };
 
-      regTool('rectangle', 'CR: Switch to Rectangle', 'rectangle');
-      regTool('circle', 'CC: Switch to Circle', 'circle');
-      regTool('arc', 'CA: Switch to Arc', 'arc');
-      regTool('linear path', 'CL: Switch to Path', 'path');
-      regTool('bezier', 'CB: Switch to Curve', 'curve');
-      regTool('ca&psule', 'CP: Switch to Capsule', 'capsule');
-      regTool('move', 'CM: Switch to Move', 'move');
-      regTool('ro&tate', 'CT: Switch to Rotate', 'rotate');
-      regTool('scale', 'CS: Switch to Scale', 'scale');
-      regTool('delete', 'CD: Switch to Delete', 'delete');
-    }
+        kch.addKeyCommand('d&ump info', '', '', function (type) {
+          const bc = baseController || BaseController.getActiveController();
+          switch (type) {
+            case 'command':
+              if (bc?.activeCommand && typeof bc.activeCommand.dumpElementInfo === 'function') {
+                bc.activeCommand.dumpElementInfo();
+              }
+              return '';
+            case 'queryactive':
+              this.statusText = ' ';
+              return Boolean(bc?.activeCommand?.dumpElementInfo);
+          }
+        });
 
-  static registerElementCommands(kch, baseController) {
-      kch.addKeyCommand('delete', '', '', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        switch (type) {
-          case 'command':
-            if (typeof ElementOperations !== 'undefined' && bc?.activeCommand && typeof bc.activeCommand.getSelectedElement === 'function') {
-              ElementOperations.deleteElement(
-                bc.activeCommand.getSelectedElement(),
-                bc.cadElements
-              );
-            }
-            return '';
-          case 'queryactive':
-            this.statusText = ' ';
-            return Boolean(typeof ElementOperations !== 'undefined' && bc?.activeCommand?.getSelectedElement);
-        }
-      });
-
-      kch.addKeyCommand('d&ump info', '', '', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        switch (type) {
-          case 'command':
-            if (bc?.activeCommand && typeof bc.activeCommand.dumpElementInfo === 'function') {
-              bc.activeCommand.dumpElementInfo();
-            }
-            return '';
-          case 'queryactive':
-            this.statusText = ' ';
-            return Boolean(bc?.activeCommand?.dumpElementInfo);
-        }
-      });
-
-      kch.addKeyCommand('spl&it', '', '', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        switch (type) {
-          case 'command':
-            if (typeof ElementOperations !== 'undefined' && bc?.activeCommand && typeof bc.activeCommand.getSelectedElement === 'function') {
-              const selectedElement = bc.activeCommand.getSelectedElement();
-              if (selectedElement) {
-                const rightHalfElement = ElementOperations.bisectElement(selectedElement, 0);
-                if (rightHalfElement) {
-                  bc.view.scene.add(rightHalfElement.threejsObject);
-                  ElementOperations.deleteElement(selectedElement, bc.cadElements);
+        kch.addKeyCommand('spl&it', '', '', function (type) {
+          const bc = baseController || BaseController.getActiveController();
+          switch (type) {
+            case 'command':
+              if (typeof ElementOperations !== 'undefined' && bc?.activeCommand && typeof bc.activeCommand.getSelectedElement === 'function') {
+                const selectedElement = bc.activeCommand.getSelectedElement();
+                if (selectedElement) {
+                  const rightHalfElement = ElementOperations.bisectElement(selectedElement, 0);
+                  if (rightHalfElement) {
+                    bc.view.scene.add(rightHalfElement.threejsObject);
+                    ElementOperations.deleteElement(selectedElement, bc.cadElements);
+                  }
                 }
               }
-            }
-            return '';
-          case 'queryactive':
-            this.statusText = ' ';
-            return Boolean(typeof ElementOperations !== 'undefined' && bc?.activeCommand?.getSelectedElement);
-        }
-      });
+              return '';
+            case 'queryactive':
+              this.statusText = ' ';
+              return Boolean(typeof ElementOperations !== 'undefined' && bc?.activeCommand?.getSelectedElement);
+          }
+        });
 
-      kch.addKeyCommand('x', 'wireframe', '', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        switch (type) {
-          case 'command':
-            if (typeof ElementOperations !== 'undefined' && bc?.activeCommand && typeof bc.activeCommand.getSelectedElement === 'function') {
-              ElementOperations.wireframeElement(
-                bc.activeCommand.getSelectedElement(),
-                { showEdgesOnly: false, lineColor: 0xff0088, lineWidth: 4, preserveOriginal: false, opacity: 1.0 }
-              );
-            }
-            return '';
-          case 'queryactive':
-            this.statusText = ' ';
-            return Boolean(typeof ElementOperations !== 'undefined' && bc?.activeCommand?.getSelectedElement);
-        }
-      });
+        kch.addKeyCommand('&element', 'wireframe', '', function (type) {
+          const bc = baseController || BaseController.getActiveController();
+          switch (type) {
+            case 'command':
+              if (typeof ElementOperations !== 'undefined' && bc?.activeCommand && typeof bc.activeCommand.getSelectedElement === 'function') {
+                ElementOperations.wireframeElement(
+                  bc.activeCommand.getSelectedElement(),
+                  { showEdgesOnly: false, lineColor: 0xff0088, lineWidth: 4, preserveOriginal: false, opacity: 1.0 }
+                );
+              }
+              return '';
+            case 'queryactive':
+              this.statusText = ' ';
+              return Boolean(typeof ElementOperations !== 'undefined' && bc?.activeCommand?.getSelectedElement);
+          }
+        });
 
-      kch.addKeyCommand('apply &materials', '', '', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        switch (type) {
-          case 'command':
-            if (typeof ElementOperations !== 'undefined' && bc?.activeCommand && typeof bc.activeCommand.getSelectedElement === 'function') {
-              ElementOperations.applyMaterials(
-                bc.activeCommand.getSelectedElement(),
-                ElementOperations.materialSettings
-              );
-            }
-            return '';
-          case 'queryactive':
-            this.statusText = ' ';
-            return Boolean(typeof ElementOperations !== 'undefined' && bc?.activeCommand?.getSelectedElement);
-        }
-      });
-    }
-
+        kch.addKeyCommand('apply &materials', '', '', function (type) {
+          const bc = baseController || BaseController.getActiveController();
+          switch (type) {
+            case 'command':
+              if (typeof ElementOperations !== 'undefined' && bc?.activeCommand && typeof bc.activeCommand.getSelectedElement === 'function') {
+                ElementOperations.applyMaterials(
+                  bc.activeCommand.getSelectedElement(),
+                  ElementOperations.materialSettings
+                );
+              }
+              return '';
+            case 'queryactive':
+              this.statusText = ' ';
+              return Boolean(typeof ElementOperations !== 'undefined' && bc?.activeCommand?.getSelectedElement);
+          }
+        });
+      }
   static registerViewCommands(kch, baseController) {
       kch.addKeyCommand(
         'view',
@@ -381,57 +418,56 @@ class SmartDrawKeys {
     }
 
   static registerFileCommands(kch, baseController) {
-      kch.addKeyCommand('write', '', '', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        if (type === 'command' && bc && typeof FileUtilities !== 'undefined') {
-          FileUtilities.saveToFile(bc.cadElements);
-          return 'Saved Drawing';
-        }
-        if (type === 'queryactive') return Boolean(typeof FileUtilities !== 'undefined');
-      });
+        kch.addKeyCommand('write', '', '', function (type) {
+          const bc = baseController || BaseController.getActiveController();
+          if (type === 'command' && bc && typeof FileUtilities !== 'undefined') {
+            FileUtilities.saveToFile(bc.cadElements);
+            return 'Saved Drawing';
+          }
+          if (type === 'queryactive') return Boolean(typeof FileUtilities !== 'undefined');
+        });
 
-      kch.addKeyCommand('read', '', '', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        if (type === 'command' && bc && typeof FileUtilities !== 'undefined') {
-          FileUtilities.loadFromFile(bc);
-          return 'Opened File Picker';
-        }
-        if (type === 'queryactive') return Boolean(typeof FileUtilities !== 'undefined');
-      });
+        kch.addKeyCommand('read', '', '', function (type) {
+          const bc = baseController || BaseController.getActiveController();
+          if (type === 'command' && bc && typeof FileUtilities !== 'undefined') {
+            FileUtilities.loadFromFile(bc);
+            return 'Opened File Picker';
+          }
+          if (type === 'queryactive') return Boolean(typeof FileUtilities !== 'undefined');
+        });
 
-      kch.addKeyCommand('x', 'l', 'Load GLB', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        switch (type) {
-          case 'command':
-            if (bc && typeof ModelLoader !== 'undefined' && ModelLoader.loadGLBModel) {
-              ModelLoader.loadGLBModel(bc.view.scene);
-            }
-            return '';
-          case 'queryactive':
-            this.statusText = ' ';
-            return Boolean(typeof ModelLoader !== 'undefined' && ModelLoader.loadGLBModel);
-        }
-      });
+        kch.addKeyCommand('&import', 'l', 'Load GLB', function (type) {
+          const bc = baseController || BaseController.getActiveController();
+          switch (type) {
+            case 'command':
+              if (bc && typeof ModelLoader !== 'undefined' && ModelLoader.loadGLBModel) {
+                ModelLoader.loadGLBModel(bc.view.scene);
+              }
+              return '';
+            case 'queryactive':
+              this.statusText = ' ';
+              return Boolean(typeof ModelLoader !== 'undefined' && ModelLoader.loadGLBModel);
+          }
+        });
 
-      kch.addKeyCommand('x', 'p', 'Load GLB (positioned)', function (type) {
-        const bc = baseController || BaseController.getActiveController();
-        switch (type) {
-          case 'command':
-            if (bc && typeof ModelLoader !== 'undefined' && ModelLoader.loadGLBModel) {
-              ModelLoader.loadGLBModel(
-                bc.view.scene,
-                { min: { x: -1, y: 0, z: -1 }, max: { x: 1, y: 1, z: 1 } },
-                true
-              );
-            }
-            return '';
-          case 'queryactive':
-            this.statusText = ' ';
-            return Boolean(typeof ModelLoader !== 'undefined' && ModelLoader.loadGLBModel);
-        }
-      });
-    }
-
+        kch.addKeyCommand('&import', 'p', 'Load GLB (positioned)', function (type) {
+          const bc = baseController || BaseController.getActiveController();
+          switch (type) {
+            case 'command':
+              if (bc && typeof ModelLoader !== 'undefined' && ModelLoader.loadGLBModel) {
+                ModelLoader.loadGLBModel(
+                  bc.view.scene,
+                  { min: { x: -1, y: 0, z: -1 }, max: { x: 1, y: 1, z: 1 } },
+                  true
+                );
+              }
+              return '';
+            case 'queryactive':
+              this.statusText = ' ';
+              return Boolean(typeof ModelLoader !== 'undefined' && ModelLoader.loadGLBModel);
+          }
+        });
+      }
   static showHelpDialog(baseController, kchOverride = null) {
       const hostContainer =
         baseController?.domElement?.parentElement || document.body;

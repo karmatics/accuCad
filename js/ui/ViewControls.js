@@ -51,337 +51,273 @@ class ViewControls {
     }
 
   _createCompassControls() {
+          const hostContainer = this.baseController?.domElement?.parentElement || document.body;
+
+          this.rotations = { x: 0, y: 0, z: 0 };
+          const savedSettings = this._loadSettings();
+
+          this._isProgrammaticReset = true;
+
+          if (this.customCompassContainer) {
+            this.compassBox = {
+              element: this.customCompassContainer,
+              contentElement: this.customCompassContainer
+            };
+          } else {
+            const parentHeight = hostContainer.clientHeight || window.innerHeight;
+            const compassTop = Math.max(20, parentHeight - 485);
+
+            this.compassBox = UITools.makeDialog({
+              stateId: 'accuCad-compassBox',
+              title: 'Compass Controls',
+              width: '225px',
+              height: 'auto',
+              position: [20, compassTop],
+              titleBarAtBottom: false,
+              transparent: true,
+              allowMaximize: false,
+              noPadding: true,
+              appendTo: hostContainer,
+            });
+
+            this.compassBox.contentElement.style.overflow = 'hidden';
+            this.compassBox.contentElement.style.padding = '4px 6px 6px 6px';
+          }
+
+          this.sliders.size = new SliderControl({
+            label: 'size',
+            min: 10,
+            max: 500,
+            initialValue: savedSettings.size !== undefined ? savedSettings.size : 170,
+            saveToLocalStorage: false,
+            showValue: true,
+            callback: (val) => {
+              const rounded = Number(val.toFixed(0));
+              this._applyCompassSetting('size', rounded);
+              this._saveSetting('size', rounded);
+            },
+          });
+          this.compassBox.contentElement.appendChild(this.sliders.size.container);
+
+          const compassColorContainer = document.createElement('div');
+          compassColorContainer.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 4px 0; margin-bottom: 8px;';
+
+          const compassColorLabel = document.createElement('div');
+          compassColorLabel.style.cssText = 'font-size: 11px; color: #aaa; text-transform: uppercase; font-weight: bold;';
+          compassColorLabel.textContent = 'color';
+
+          const compassSwatch = document.createElement('div');
+          compassSwatch.className = 'compass-color-swatch-picker';
+          const initialCompassColor = savedSettings.hexColor || '#00f2fe';
+          this._compassColorHex = this._colorToHexStr(initialCompassColor);
+          compassSwatch.style.cssText = `width: 42px; height: 20px; border-radius: 4px; background-color: ${this._compassColorHex}; border: 1px solid #555; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.5);`;
+          this.compassSwatch = compassSwatch;
+
+          compassSwatch.onclick = (e) => {
+            e.stopPropagation();
+            const picker = new ColorPicker();
+            picker.openSmartPicker(compassSwatch, this._compassColorHex || '#00f2fe', (newColor) => {
+              compassSwatch.style.backgroundColor = newColor;
+              this._compassColorHex = this._colorToHexStr(newColor);
+
+              const rgbNum = this._colorToRgbNum(newColor);
+              if (this.baseController.accuDraw?.update) {
+                this.baseController.accuDraw.update({ color: rgbNum });
+              }
+              this._saveSetting('hexColor', this._compassColorHex);
+            });
+          };
+
+          compassColorContainer.appendChild(compassColorLabel);
+          compassColorContainer.appendChild(compassSwatch);
+          this.compassBox.contentElement.appendChild(compassColorContainer);
+
+          this.sliders.opa = new SliderControl({
+            label: 'transparency',
+            min: 0,
+            max: 1,
+            initialValue: savedSettings.opa !== undefined ? savedSettings.opa : 0.65,
+            saveToLocalStorage: false,
+            showValue: true,
+            callback: (val) => {
+              const rounded = Number(val.toFixed(2));
+              this._applyCompassSetting('transparency', rounded);
+              this._saveSetting('opa', rounded);
+            },
+          });
+          this.compassBox.contentElement.appendChild(this.sliders.opa.container);
+
+          this.sliders.sqrcl = new SliderControl({
+            label: 'square or circle',
+            min: 0,
+            max: 1,
+            initialValue: savedSettings.sqrcl !== undefined ? savedSettings.sqrcl : 0.35,
+            saveToLocalStorage: false,
+            showValue: true,
+            callback: (val) => {
+              const rounded = Number(val.toFixed(2));
+              this._applyCompassSetting('square or circle', rounded);
+              this._saveSetting('sqrcl', rounded);
+            },
+          });
+          this.compassBox.contentElement.appendChild(this.sliders.sqrcl.container);
+
+          ['x', 'y', 'z'].forEach((axis) => {
+            this.sliders[`${axis}rot`] = new SliderControl({
+              label: `${axis} rotation`,
+              min: -180,
+              max: 180,
+              initialValue: 0,
+              saveToLocalStorage: false,
+              relativeMidi: true,
+              showValue: true,
+              directEntry: true,
+              callback: (val) =>
+                this._applyCompassSetting(`${axis} rotation`, Math.round(val)),
+            });
+            this.compassBox.contentElement.appendChild(
+              this.sliders[`${axis}rot`].container
+            );
+          });
+
+          this.sliders.bg = new SliderControl({
+            label: 'background',
+            min: 0,
+            max: 255,
+            initialValue: savedSettings.bg !== undefined ? savedSettings.bg : 14,
+            saveToLocalStorage: false,
+            showValue: true,
+            callback: (val) => {
+              const rounded = Math.round(val);
+              this._applyCompassSetting('background', rounded);
+              this._saveSetting('bg', rounded);
+            },
+          });
+          this.compassBox.contentElement.appendChild(this.sliders.bg.container);
+
+          this.sliders.accudrawZ = new SliderControl({
+            label: 'accudraw Z position',
+            isInfiniteWheel: true,
+            saveToLocalStorage: false,
+            callback: (val) => {
+              const currentOrigin = this.baseController.origin;
+              const delta = typeof window.zMoveDelta !== 'undefined' ? window.zMoveDelta : 0.002;
+              const rm = this.baseController.rotationMatrix;
+              const zAxis = rm[2];
+              const displacement = zAxis.map((component) => component * val * delta * 1.5);
+              const newOrigin = [
+                currentOrigin[0] + displacement[0],
+                currentOrigin[1] + displacement[1],
+                currentOrigin[2] + displacement[2],
+              ];
+              this.baseController.setOrigin(newOrigin);
+            }
+          });
+          this.compassBox.contentElement.appendChild(this.sliders.accudrawZ.container);
+
+          this._isProgrammaticReset = false;
+
+          this._applyAllSavedSettings(savedSettings);
+
+          const btnRow = makeElement('div', {
+            style: { display: 'flex', gap: '4px', marginTop: '8px' }
+          });
+
+          const spinnerBtn = makeElement('button', {
+            className: 'accudraw-diag-btn',
+            style: {
+              flex: 1, padding: '6px 4px', background: '#0a0a0d',
+              border: '1px solid #30363d', color: '#4af', fontFamily: 'monospace',
+              fontSize: '10px', fontWeight: 'bold', borderRadius: '4px', cursor: 'pointer'
+            },
+            onclick: () => {
+              if (!this.spinnerBox) {
+                this._createSpinnerControls();
+              } else {
+                const show = this.spinnerBox.element.style.display === 'none';
+                this.spinnerBox.element.style.display = show ? 'flex' : 'none';
+                this.spinnerBox.element.style.opacity = show ? '1' : '0';
+              }
+            }
+          }, 'Spinners');
+
+          const diagBtn = makeElement('button', {
+            className: 'accudraw-diag-btn',
+            style: {
+              flex: 1, padding: '6px 4px', background: '#0a0d0a',
+              border: '1px solid #30363d', color: '#00ff66', fontFamily: 'monospace',
+              fontSize: '10px', fontWeight: 'bold', borderRadius: '4px', cursor: 'pointer'
+            },
+            onclick: () => {
+              if (!this.baseController.accuDrawDiagnostics) {
+                this.baseController.accuDrawDiagnostics = new AccuDrawDiagnostics(this.baseController);
+              }
+              this.baseController.accuDrawDiagnostics.toggle();
+            }
+          }, 'Diag');
+
+          const docsBtn = makeElement('button', {
+            className: 'accudraw-diag-btn',
+            style: {
+              flex: 1, padding: '6px 4px', background: '#120d1f',
+              border: '1px solid #30363d', color: '#c084fc', fontFamily: 'monospace',
+              fontSize: '10px', fontWeight: 'bold', borderRadius: '4px', cursor: 'pointer'
+            },
+            onclick: () => window.open('docs.html', '_blank')
+          }, 'Docs');
+
+          btnRow.append(spinnerBtn, diagBtn, docsBtn);
+          this.compassBox.contentElement.appendChild(btnRow);
+        }
+
+  _createSpinnerControls() {
         const hostContainer = this.baseController?.domElement?.parentElement || document.body;
 
-        this.rotations = { x: 0, y: 0, z: 0 };
-        const savedSettings = this._loadSettings();
+        const spinnerBar = document.createElement('div');
+        spinnerBar.id = 'accucad-floating-spinners';
+        spinnerBar.style.cssText = `
+          position: absolute;
+          bottom: 68px;
+          left: 50%;
+          transform: translateX(-50%) translateY(0);
+          display: flex;
+          flex-direction: row;
+          background: rgba(20, 20, 24, 0.88);
+          border: 1.5px solid rgba(255, 255, 255, 0.08);
+          border-radius: 20px;
+          padding: 4px 12px;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+          backdrop-filter: blur(12px);
+          z-index: 10005;
+          gap: 10px;
+          align-items: center;
+          opacity: 1;
+          transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+        `;
 
-        this._isProgrammaticReset = true;
-
-        if (this.customCompassContainer) {
-          this.compassBox = {
-            element: this.customCompassContainer,
-            contentElement: this.customCompassContainer
-          };
-        } else {
-          const parentHeight = hostContainer.clientHeight || window.innerHeight;
-          const compassTop = Math.max(20, parentHeight - 485);
-
-          this.compassBox = UITools.makeDialog({
-            stateId: 'accuCad-compassBox',
-            title: 'Compass Controls',
-            width: '225px',
-            height: 'auto',
-            position: [20, compassTop], 
-            titleBarAtBottom: false,
-            transparent: true,
-            allowMaximize: false,
-            noPadding: true,
-            appendTo: hostContainer,
-          });
-
-          this.compassBox.contentElement.style.overflow = 'hidden';
-          this.compassBox.contentElement.style.padding = '4px 6px 6px 6px';
-        }
-
-        this.sliders.size = new SliderControl({
-          label: 'size',
-          min: 10,
-          max: 500,
-          initialValue: savedSettings.size !== undefined ? savedSettings.size : 60,
-          showValue: true,
-          callback: (val) => {
-            const rounded = Number(val.toFixed(0));
-            this._applyCompassSetting('size', rounded);
-            this._saveSetting('size', rounded);
-          },
-        });
-        this.compassBox.contentElement.appendChild(this.sliders.size.container);
-
-        const compassColorContainer = document.createElement('div');
-        compassColorContainer.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 4px 0; margin-bottom: 8px;';
-
-        const compassColorLabel = document.createElement('div');
-        compassColorLabel.style.cssText = 'font-size: 11px; color: #aaa; text-transform: uppercase; font-weight: bold;';
-        compassColorLabel.textContent = 'color';
-
-        const compassSwatch = document.createElement('div');
-        compassSwatch.className = 'compass-color-swatch-picker';
-        const initialCompassColor = savedSettings.hexColor || '#88ccff';
-        this._compassColorHex = this._colorToHexStr(initialCompassColor);
-        compassSwatch.style.cssText = `width: 42px; height: 20px; border-radius: 4px; background-color: ${this._compassColorHex}; border: 1px solid #555; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.5);`;
-        this.compassSwatch = compassSwatch;
-
-        compassSwatch.onclick = (e) => {
-          e.stopPropagation();
-          const picker = new ColorPicker();
-          picker.openSmartPicker(compassSwatch, this._compassColorHex || '#88ccff', (newColor) => {
-            compassSwatch.style.backgroundColor = newColor;
-            this._compassColorHex = this._colorToHexStr(newColor);
-
-            const rgbNum = this._colorToRgbNum(newColor);
-            if (this.baseController.accuDraw?.update) {
-              this.baseController.accuDraw.update({ color: rgbNum });
-            }
-            this._saveSetting('hexColor', this._compassColorHex);
-          });
+        const create = (key, label, cb, color) => {
+          this.spinners[key] = new SpinnerWidget(label, cb, color);
+          this.spinners[key].appendTo(spinnerBar);
         };
 
-        compassColorContainer.appendChild(compassColorLabel);
-        compassColorContainer.appendChild(compassSwatch);
-        this.compassBox.contentElement.appendChild(compassColorContainer);
+        create('moveX', 'move X', (inc) => this._transformView(inc * this.spinnerMoveMult, 'dx'), [200, 0, 0]);
+        create('moveY', 'move Y', (inc) => this._transformView(inc * this.spinnerMoveMult, 'dy'), [0, 180, 0]);
+        create('moveZ', 'move Z', (inc) => this._transformView(inc * this.spinnerMoveMult, 'dz'), [0, 110, 255]);
+        create('spin', 'spin', (inc) => this._transformView(inc * this.spinnerMoveMult, 'spin'));
+        create('tilt', 'tilt', (inc) => this._transformView(inc * this.spinnerMoveMult, 'tilt'));
+        create('diagonal', 'diagonal', (inc) => this._transformView(inc * this.spinnerMoveMult, 'ddiag'));
+        create('perspective', 'perspective', (inc) => this._transformView(inc, 'dfov'));
+        create('accudraw Z', 'accudraw Z', (inc) => this._transformView(inc, 'accudrawZ'));
 
-        this.sliders.opa = new SliderControl({
-          label: 'transparency',
-          min: 0,
-          max: 1,
-          initialValue: savedSettings.opa !== undefined ? savedSettings.opa : 1,
-          showValue: true,
-          callback: (val) => {
-            const rounded = Number(val.toFixed(2));
-            this._applyCompassSetting('transparency', rounded);
-            this._saveSetting('opa', rounded);
-          },
-        });
-        this.compassBox.contentElement.appendChild(this.sliders.opa.container);
-
-        this.sliders.sqrcl = new SliderControl({
-          label: 'square or circle',
-          min: 0,
-          max: 1,
-          initialValue: savedSettings.sqrcl !== undefined ? savedSettings.sqrcl : 0.5,
-          showValue: true,
-          callback: (val) => {
-            const rounded = Number(val.toFixed(2));
-            this._applyCompassSetting('square or circle', rounded);
-            this._saveSetting('sqrcl', rounded);
-          },
-        });
-        this.compassBox.contentElement.appendChild(this.sliders.sqrcl.container);
-
-        ['x', 'y', 'z'].forEach((axis) => {
-          this.sliders[`${axis}rot`] = new SliderControl({
-            label: `${axis} rotation`,
-            min: -90,
-            max: 90,
-            initialValue: 0,
-            saveToLocalStorage: false,
-            relativeMidi: true,
-            showValue: true,
-            directEntry: true,
-            callback: (val) =>
-              this._applyCompassSetting(`${axis} rotation`, Math.round(val)),
-          });
-          this.compassBox.contentElement.appendChild(
-            this.sliders[`${axis}rot`].container
-          );
-        });
-
-        this.sliders.bg = new SliderControl({
-          label: 'background',
-          min: 0,
-          max: 255,
-          initialValue: savedSettings.bg !== undefined ? savedSettings.bg : 34,
-          showValue: true,
-          callback: (val) => {
-            const rounded = Math.round(val);
-            this._applyCompassSetting('background', rounded);
-            this._saveSetting('bg', rounded);
-          },
-        });
-        this.compassBox.contentElement.appendChild(this.sliders.bg.container);
-
-        this.sliders.accudrawZ = new SliderControl({
-          label: 'accudraw Z position',
-          isInfiniteWheel: true,
-          saveToLocalStorage: false,
-          callback: (val) => {
-            const currentOrigin = this.baseController.origin;
-            const delta = typeof window.zMoveDelta !== 'undefined' ? window.zMoveDelta : 0.002;
-            const rm = this.baseController.rotationMatrix;
-            const zAxis = rm[2];
-            const displacement = zAxis.map((component) => component * val * delta * 1.5);
-            const newOrigin = [
-              currentOrigin[0] + displacement[0],
-              currentOrigin[1] + displacement[1],
-              currentOrigin[2] + displacement[2],
-            ];
-            this.baseController.setOrigin(newOrigin);
+        hostContainer.appendChild(spinnerBar);
+        this.spinnerBox = {
+          element: spinnerBar,
+          close: () => {
+            spinnerBar.remove();
+            this.spinnerBox = null;
           }
-        });
-        this.compassBox.contentElement.appendChild(this.sliders.accudrawZ.container);
-
-        this._isProgrammaticReset = false;
-
-        this._applyAllSavedSettings(savedSettings);
-
-        const diagBtn = makeElement('button', {
-          className: 'accudraw-diag-btn',
-          style: {
-            display: 'block',
-            width: '100%',
-            padding: '8px',
-            marginTop: '12px',
-            background: '#0a0d0a',
-            border: '1px dashed #00ff66',
-            color: '#00ff66',
-            fontFamily: 'monospace',
-            fontSize: '11px',
-            fontWeight: 'bold',
-            textTransform: 'uppercase',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            boxShadow: '0 2px 6px rgba(0,255,102,0.15)',
-            transition: 'all 0.15s ease'
-          },
-          onclick: () => {
-            if (!this.baseController.accuDrawDiagnostics) {
-              this.baseController.accuDrawDiagnostics = new AccuDrawDiagnostics(
-                this.baseController
-              );
-            }
-            this.baseController.accuDrawDiagnostics.toggle();
-          }
-        }, 'AccuDraw Diagnostics ▶');
-
-        diagBtn.onmouseover = () => {
-          diagBtn.style.background = '#0e240e';
-          diagBtn.style.boxShadow = '0 2px 10px rgba(0,255,102,0.3)';
         };
-        diagBtn.onmouseout = () => {
-          diagBtn.style.background = '#0a0d0a';
-          diagBtn.style.boxShadow = '0 2px 6px rgba(0,255,102,0.15)';
-        };
-
-        this.compassBox.contentElement.appendChild(diagBtn);
-
-        const spinnerBtn = makeElement('button', {
-          className: 'accudraw-diag-btn',
-          style: {
-            display: 'block',
-            width: '100%',
-            padding: '8px',
-            marginTop: '8px',
-            background: '#0a0a0d',
-            border: '1px dashed #4af',
-            color: '#4af',
-            fontFamily: 'monospace',
-            fontSize: '11px',
-            fontWeight: 'bold',
-            textTransform: 'uppercase',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            boxShadow: '0 2px 6px rgba(68,170,255,0.15)',
-            transition: 'all 0.15s ease'
-          },
-          onclick: () => {
-            if (!this.spinnerBox) {
-              this._createSpinnerControls();
-            } else {
-              const show = this.spinnerBox.element.style.display === 'none';
-              this.spinnerBox.element.style.display = show ? 'flex' : 'none';
-              this.spinnerBox.element.style.opacity = show ? '1' : '0';
-              this.spinnerBox.element.style.transform = show ? 'translateX(-50%) translateY(0)' : 'translateX(-50%) translateY(20px)';
-            }
-          }
-        }, 'Toggle View Spinners ▞');
-
-        spinnerBtn.onmouseover = () => {
-          spinnerBtn.style.background = '#0e1a24';
-          spinnerBtn.style.boxShadow = '0 2px 10px rgba(68,170,255,0.3)';
-        };
-        spinnerBtn.onmouseout = () => {
-          spinnerBtn.style.background = '#0a0a0d';
-          spinnerBtn.style.boxShadow = '0 2px 6px rgba(68,170,255,0.15)';
-        };
-
-        this.compassBox.contentElement.appendChild(spinnerBtn);
-
-        const docsBtn = makeElement('button', {
-          className: 'accudraw-diag-btn',
-          style: {
-            display: 'block',
-            width: '100%',
-            padding: '8px',
-            marginTop: '8px',
-            background: '#120d1f',
-            border: '1px solid #a855f7',
-            color: '#c084fc',
-            fontFamily: 'monospace',
-            fontSize: '11px',
-            fontWeight: 'bold',
-            textTransform: 'uppercase',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            boxShadow: '0 2px 6px rgba(168,85,247,0.15)',
-            transition: 'all 0.15s ease'
-          },
-          onclick: () => {
-            window.open('docs.html', '_blank');
-          }
-        }, 'Engine Documentation 📖');
-
-        docsBtn.onmouseover = () => {
-          docsBtn.style.background = '#21133b';
-          docsBtn.style.boxShadow = '0 2px 10px rgba(168,85,247,0.35)';
-        };
-        docsBtn.onmouseout = () => {
-          docsBtn.style.background = '#120d1f';
-          docsBtn.style.boxShadow = '0 2px 6px rgba(168,85,247,0.15)';
-        };
-
-        this.compassBox.contentElement.appendChild(docsBtn);
       }
-  _createSpinnerControls() {
-      const hostContainer = this.baseController?.domElement?.parentElement || document.body;
-
-      // Bottom-floating translucent spinners container dock replacing the heavy Dialog box
-      const spinnerBar = document.createElement('div');
-      spinnerBar.id = 'accucad-floating-spinners';
-      spinnerBar.style.cssText = `
-        position: absolute;
-        bottom: 12px;
-        left: 50%;
-        transform: translateX(-50%) translateY(0);
-        display: flex;
-        flex-direction: row;
-        background: rgba(20, 20, 24, 0.85);
-        border: 1.5px solid rgba(255, 255, 255, 0.08);
-        border-radius: 20px;
-        padding: 4px 12px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-        backdrop-filter: blur(12px);
-        z-index: 10005;
-        gap: 10px;
-        align-items: center;
-        opacity: 1;
-        transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-      `;
-
-      const create = (key, label, cb, color) => {
-        this.spinners[key] = new SpinnerWidget(label, cb, color);
-        this.spinners[key].appendTo(spinnerBar);
-      };
-
-      create('moveX', 'move X', (inc) => this._transformView(inc * this.spinnerMoveMult, 'dx'), [200, 0, 0]);
-      create('moveY', 'move Y', (inc) => this._transformView(inc * this.spinnerMoveMult, 'dy'), [0, 180, 0]);
-      create('moveZ', 'move Z', (inc) => this._transformView(inc * this.spinnerMoveMult, 'dz'), [0, 110, 255]);
-      create('spin', 'spin', (inc) => this._transformView(inc * this.spinnerMoveMult, 'spin'));
-      create('tilt', 'tilt', (inc) => this._transformView(inc * this.spinnerMoveMult, 'tilt'));
-      create('diagonal', 'diagonal', (inc) => this._transformView(inc * this.spinnerMoveMult, 'ddiag'));
-      create('perspective', 'perspective', (inc) => this._transformView(inc, 'dfov'));
-      create('accudraw Z', 'accudraw Z', (inc) => this._transformView(inc, 'accudrawZ'));
-
-      hostContainer.appendChild(spinnerBar);
-      this.spinnerBox = {
-        element: spinnerBar,
-        close: () => {
-          spinnerBar.remove();
-          this.spinnerBox = null;
-        }
-      };
-    }
-
   _hueToRgb(h) {
     h = h % 360;
     const c = 1,
